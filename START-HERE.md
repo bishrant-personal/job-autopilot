@@ -12,6 +12,8 @@ You don't need to be technical. You talk to Claude; Claude does the rest and tel
 
 Claude follows the instructions in `FOR-YOUR-AI.md`. If it needs you to click something, it will say exactly what.
 
+**From GitHub (Claude Code, gets updates):** type `/plugin marketplace add bishrant-personal/job-autopilot`, then `/plugin install job-autopilot@job-autopilot`. Later, `/plugin marketplace update job-autopilot` pulls new features.
+
 **Or by hand, in the Claude app:**
 - *Claude chat or Cowork:* Customize, then Plugins, then Add, then Upload plugin. Pick `job-autopilot.plugin`, then press Install.
 - *Claude Code (the Code tab):* unzip the file, then type `/plugin marketplace add <the unzipped folder>`, then `/plugin install job-autopilot@job-autopilot`, then `/reload-plugins`.

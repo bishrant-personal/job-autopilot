@@ -6,6 +6,15 @@ A Claude Code plugin that learns who you are once, then finds jobs you actually 
 
 ## Install
 
+From GitHub, in Claude Code (app or terminal), always the latest version:
+
+```
+/plugin marketplace add bishrant-personal/job-autopilot
+/plugin install job-autopilot@job-autopilot
+```
+
+Update later with `/plugin marketplace update job-autopilot`. Or from a downloaded zip:
+
 Claude chat or Cowork: Customize > Plugins > Add > Upload plugin, pick `job-autopilot.plugin`. Claude Code in the app or a terminal: run `python scripts/install.py` from the unzipped folder, or by hand (terminal):
 
 ```bash

@@ -10,6 +10,10 @@ The person handed you this plugin and wants it working. They are probably not a 
 | Claude Code in the desktop app (Code tab) | you have Bash, but no `claude` command | 2B |
 | Claude chat or Cowork in the app | you can't run commands on their computer, or you run in a sandbox | 2C |
 
+## Quickest when there is internet: from GitHub
+
+In Claude Code (app or terminal) the person types `/plugin marketplace add bishrant-personal/job-autopilot`, then `/plugin install job-autopilot@job-autopilot`, then `/reload-plugins`. Updates: `/plugin marketplace update job-autopilot`. Then run `python scripts/install.py --check` from the installed copy only if the spreadsheet helper is missing (doctor says so).
+
 ## 2A. Terminal
 
 1. Unzip if needed. Run `python scripts/install.py` from the plugin folder (`py` on some Windows machines). It installs the spreadsheet helper, copies the plugin to `~/JobAutopilot-plugin`, registers it and installs it.
