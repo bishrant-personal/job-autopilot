@@ -1,0 +1,114 @@
+# Job Autopilot
+
+**New here? Read [START-HERE.md](START-HERE.md).** Giving this to an AI to install? It follows [FOR-YOUR-AI.md](FOR-YOUR-AI.md).
+
+A Claude Code plugin that learns who you are once, then finds jobs you actually want and applies to them for you, from a local Excel tracker, in the browser you choose.
+
+## Install
+
+Claude chat or Cowork: Customize > Plugins > Add > Upload plugin, pick `job-autopilot.plugin`. Claude Code in the app or a terminal: run `python scripts/install.py` from the unzipped folder, or by hand (terminal):
+
+```bash
+claude plugin marketplace add <path to this folder>
+claude plugin install job-autopilot@job-autopilot
+```
+
+Update after changes: `claude plugin marketplace update job-autopilot` then `claude plugin update job-autopilot@job-autopilot`, and restart Claude Code.
+
+Needs Python 3.9+ with `openpyxl` (`python -m pip install openpyxl`), plus one browser connection: the Claude in Chrome extension, the Claude desktop browser, or Playwright MCP for Edge or Firefox. Optional: `python -m pip install -U python-jobspy` (Python 3.10+) to search LinkedIn, Indeed and Glassdoor without the browser, and `python -m pip install playwright && python -m playwright install chromium` to read JavaScript-only pages without it.
+
+## Use
+
+| Command | What happens |
+|---|---|
+| `/job-autopilot:setup` | Asks where to keep your data folder, then you hand over your resume, 3-5 cover letters, education material and work. It fills the tracker, asks only what is missing, builds your story bank and target-company list, and writes a style guide from your letters. |
+| `/job-autopilot:hunt` | Searches company job boards and remote-job APIs by script (and LinkedIn/Indeed through JobSpy, or the browser), filters by your preferences, and scores the matches. It checks each application form for extra questions, drafts the letters and answers, and opens the tracker for your approval. |
+| `/job-autopilot:apply` | Shows what it will apply to, then applies to approved jobs one at a time, recording every answer and every problem. |
+| `/job-autopilot:doctor` | Health check, then a walk-through of stuck applications and open issues with the fix for each. |
+| `/job-autopilot:sheet` | Opens the tracker on the Dashboard with a status line. |
+| `/job-autopilot:schedule` | Runs a search, a summary or follow-up drafts automatically at set times (app: Scheduled tasks; terminal: the computer's scheduler). |
+| `/job-autopilot:help` | Plain-language guide, where things stand, and why something failed, fixed with you step by step. |
+
+## Where jobs come from
+
+| Source | Covers |
+|---|---|
+| Company boards (scripted, free) | Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters, Workday, Breezy, Personio: the companies you list in the Companies sheet |
+| Company websites | Careers pages without a public board: add the URL in Companies and it reads the page and each posting |
+| LinkedIn (your browser) | Searches in your own logged-in browser, follows "Apply on company website" to the company's real posting and applies there; Easy Apply at a low daily cap. Stops at any security check |
+| Remote feeds (scripted, free) | Remotive, RemoteOK, Himalayas, Arbeitnow |
+| Job boards | LinkedIn, Indeed, Glassdoor, ZipRecruiter, Naukri, Bayt, Seek through JobSpy; the browser otherwise |
+
+Results from boards and LinkedIn are matched back to the company's own posting where one exists, and companies found that way are suggested for your Companies sheet.
+
+Pages without a public API are read with `jobsearch.py page`. It uses plain HTTP first and Playwright (headless Chromium) only when a page needs JavaScript. It respects robots.txt, and when a site shows a bot check it stops and hands the page to your own browser. It never tries to get past bot protection.
+
+Filters come from the Preferences sheet: title words to include and exclude, locations, work mode, remote regions, posting age, deal-breakers, must-have keywords and minimum salary. To see why a title was dropped, run `jobsearch.py explain "<title>"`.
+
+## Your data folder
+
+You choose where it lives (default `~/JobAutopilot`; a folder in your own workspace works too, and it keeps itself out of git). Later sessions find it on their own, and every session starts by telling you where it is. `tracker.py move <folder>` moves it.
+
+```
+INDEX.md          router: which file to read for which task, with sizes
+tracker.xlsx      the Excel tracker
+profile/          personal.md, skills.md, experience.md, education.md, works.md, stories.md,
+                  answers.md, preferences.md (generated from the tracker on every save)
+                  understanding.md, context.md, style.md (written with you)
+docs/ letters/    your files, and one letter per job
+```
+
+Claude reads `INDEX.md` and then only the files a task needs, which keeps token use low.
+
+## The tracker
+
+`tracker.xlsx`, with tabs grouped by colour:
+
+- **Dashboard**: pipeline counts, today against your daily cap, and a "What needs you" list that refreshes on every change.
+- **Jobs**: one row per job, with Approve, Status (coloured), a Match colour scale, link, letter and open-question count.
+- **Extra Fields**: every extra question a site asks, with the answer, where it came from, when it was captured (before or during the application) and its state.
+- **Issues**: every failure, what happened, the next step, and who owns it (you or Claude).
+- **Companies** and **Preferences**: what to search and how to filter.
+- Profile, Experience, Education, Works, Stories, Writing, Answer Bank, Documents, Log.
+
+Every sheet has filters, alternating row colours that stay alternating when you filter, and row heights that fit the text. You can edit the workbook in Excel. Changes made while Excel has it open wait in a queue and are written once it closes. `tracker.py restyle` rebuilds an older workbook in the current layout and keeps a backup.
+
+## Writing and checks
+
+The `application-writing` skill drafts cover letters, answers, STAR stories and resume bullets from your real data, in your voice. It comes with guides to narrative and storytelling, sentence craft and editing, and hiring knowledge (ATS, regional norms, legal questions). It also has 50 worked samples.
+
+Every draft goes through three checks before you see it:
+
+- `writecheck.py`: AI-sounding writing (clichés, AI vocabulary, em dashes, stacked triplets, "-ing" tails, flat rhythm). It respects the habits in your own style guide.
+- `checks.py facts`: every number, years claim, employer, skill and credential must be in your data or the posting.
+- `checks.py privacy`: identity numbers, bank and card details, passwords, protected characteristics and other people's contact details. `checks.py audit` checks where your data folder sits (git, cloud sync).
+
+## Parallel agents
+
+Hunting fans out to four agents that run at the same time:
+- `job-scout` scores candidates;
+- `form-scout` pre-scans application forms headless;
+- `letter-writer` drafts and checks a letter;
+- `draft-reviewer` reads each draft cold as a hiring manager would.
+
+Submitting is never parallel: one browser, one job at a time.
+
+## Ground rules
+
+- It never invents facts. Anything it cannot answer from your data comes back to you as **Needs you**.
+- It submits only jobs you approved, up to a daily cap, one at a time.
+- It stops at logins, captchas, account creation, payments, assessments and ID checks, and hands them to you.
+- If a submit was not confirmed, the job is marked **Unconfirmed** and is never resubmitted automatically.
+- Some boards, LinkedIn among them, restrict automated use in their terms. LinkedIn is used only in your own logged-in browser, at a low cap, and only if you say yes in setup. External applications go to the company's own site.
+- It never types identity numbers, bank or card details or passwords into a form; you do that.
+- Everything stays on your machine. Your data leaves it only through the application forms you approved and as search keywords sent to job APIs.
+
+## Prior art this borrows from
+
+- [career-ops-hq/career-ops](https://github.com/career-ops-hq/career-ops): scoring dimensions, story bank, "reformulate, never fabricate", and a number check before generating documents.
+- [LeoLaborie/claude-apply](https://github.com/LeoLaborie/claude-apply): deterministic scanning of public ATS APIs, with Claude used only for reading and writing; a filter explainer.
+- [neonwatty/job-apply-plugin](https://github.com/neonwatty/job-apply-plugin): fail-closed answers, and uncertain submits held for checking instead of retried.
+- [suxrobGM/jobpilot](https://github.com/suxrobGM/jobpilot): daily limit and a "needs you" queue.
+- [speedyapply/JobSpy](https://github.com/speedyapply/JobSpy): job-board scraping (optional dependency), including LinkedIn's direct apply URLs.
+- [wodsuz/EasyApplyJobsBot](https://github.com/wodsuz/EasyApplyJobsBot), [GodsScion/Auto_job_applier_linkedIn](https://github.com/GodsScion/Auto_job_applier_linkedIn): LinkedIn Easy Apply flows. They skip external applications, which is the gap this plugin's company-site layer fills.
+- Wikipedia's "Signs of AI writing" guide: the pattern list behind `writecheck.py`.

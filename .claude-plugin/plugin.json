@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "job-autopilot",
+  "displayName": "Job Autopilot",
+  "version": "0.4.0",
+  "description": "Learns who you are once (background, work, education, stories, 3-5 cover letters and your writing style), searches company job boards, remote-job APIs and LinkedIn/Indeed for roles you want, shows the shortlist in a local Excel tracker for approval, then applies in the browser you choose. Writes letters and answers in your voice with a fact check, captures extra questions, and records every failure with a next step.",
+  "author": { "name": "Bishrant Tandukar", "url": "https://www.bishrant.com/" },
+  "keywords": ["jobs", "job-search", "auto-apply", "cover-letter", "excel", "browser-automation"]
+}

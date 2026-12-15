@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
+  "name": "job-autopilot",
+  "owner": { "name": "Bishrant Tandukar" },
+  "description": "Job Autopilot: search, shortlist and apply to jobs from a local Excel tracker.",
+  "plugins": [
+    {
+      "name": "job-autopilot",
+      "source": "./",
+      "description": "Profile interview, job hunt with an approval sheet, and auto-apply in your own browser.",
+      "category": "productivity",
+      "keywords": ["jobs", "auto-apply", "excel"]
+    }
+  ]
+}

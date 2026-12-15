@@ -1,0 +1,70 @@
+# Job Autopilot: start here
+
+Job Autopilot finds jobs that fit you and helps you apply. It learns about you once, searches company job pages and job sites, and keeps everything in an Excel file on your computer. It writes your cover letters in your own voice and fills in the applications you approve.
+
+You don't need to be technical. You talk to Claude; Claude does the rest and tells you when it needs you.
+
+## 1. Install it (2 minutes)
+
+**Easiest: give this file to Claude.** Drop the zip (or `job-autopilot.plugin`) into a Claude chat and say:
+
+> Install this for me.
+
+Claude follows the instructions in `FOR-YOUR-AI.md`. If it needs you to click something, it will say exactly what.
+
+**Or by hand, in the Claude app:**
+- *Claude chat or Cowork:* Customize, then Plugins, then Add, then Upload plugin. Pick `job-autopilot.plugin`, then press Install.
+- *Claude Code (the Code tab):* unzip the file, then type `/plugin marketplace add <the unzipped folder>`, then `/plugin install job-autopilot@job-autopilot`, then `/reload-plugins`.
+- *Claude Code in a terminal:* `python scripts/install.py` from the unzipped folder.
+
+## 2. Set it up (about 15 minutes, once)
+
+Say **"set up Job Autopilot"**. Claude asks:
+
+- where to keep your job folder (your Excel tracker and notes live there, on your computer);
+- for your resume, 3 to 5 cover letters you wrote, your education papers and any work samples;
+- what jobs you want, where, and what you won't accept;
+- which companies you'd love to work for;
+- which browser it may use, and whether to use LinkedIn.
+
+It only asks what your documents didn't already answer.
+
+## 3. Use it
+
+Just say what you want, in your own words:
+
+| Say | What happens |
+|---|---|
+| "Find me jobs" | It searches, picks the best matches, drafts letters, and opens your tracker so you can approve. |
+| "Apply to the ones I approved" | It applies in your browser, one at a time, and tells you what needs you. |
+| "What needs me?" | A short list of questions only you can answer, and anything that got stuck. |
+| "Open my job tracker" | Opens the Excel file. |
+| "Find jobs every weekday at 8am" | Sets up an automatic search (see below). |
+| "Why didn't it apply?" | It explains in plain words and fixes it with you. |
+| "Help" | A short guide and where things stand. |
+
+## Automatic runs
+
+Ask, for example, "look for remote design jobs every weekday at 8am" or "send me a summary every Friday".
+
+- **In the Claude app (Code tab):** Claude sets it up as a scheduled task, or shows you the four clicks. It runs while the app is open and your computer is awake.
+- **In a terminal:** Claude adds it to your computer's own scheduler.
+
+Automatic runs search, shortlist and draft. They only submit applications if you turn that on, and even then only for jobs you approved.
+
+## What it will never do
+
+- Make things up about you. If it doesn't know, it asks.
+- Apply to a job you didn't approve.
+- Type passwords, ID numbers or bank details. You do those.
+- Get past "are you human?" checks. It hands those to you.
+- Send your information anywhere except the applications you approved.
+
+## Where your things are
+
+Your job folder (you choose where in setup) holds:
+- `tracker.xlsx`, your job tracker;
+- `INDEX.md` and a `profile` folder with notes about you;
+- your letters.
+
+Claude tells you where it is at the start of every session, and finds it again by itself next time.
