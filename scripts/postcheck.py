@@ -28,7 +28,7 @@ import tracker as T  # noqa: E402
 
 OLD_DAYS, LATE_DAYS = 30, 45
 FRESH_HOURS = 24
-STOP = ("closed", "scam?", "late")  # not sent without the person saying so for that job
+STOP = ("closed", "scam?", "late", "not open")  # not sent without the person saying so for that job
 # (what to tell the person, pattern, strong?). One strong sign, or two weaker ones, is enough to stop.
 SCAM = [
     ("asks you to pay (training, kit, a fee or a deposit)", r"\b(?:pay|send|transfer|deposit)\b[^.\n]{0,40}\b(?:registration|training|processing|application|onboarding|starter kit|visa|background check)\b[^.\n]{0,15}\b(?:fees?|charges?|deposit)\b|\brefundable (?:deposit|fee)\b", True),
@@ -173,7 +173,7 @@ def board_jobs(board, company, seen):
     return seen[key]
 
 
-def check(home, job, companies, seen_boards):
+def check(home, job, companies, seen_boards, rules=None):
     reasons, soft, late = [], [], []
     closed = seen = False
     saved, today_text, raw, listed_on = T.read_posting(home, job), "", "", None
@@ -184,6 +184,11 @@ def check(home, job, companies, seen_boards):
     if board["ats"] == "other":
         row = next((c for c in companies if str(c.get("Company", "")).lower() == str(job["Company"]).lower()), {})
         board = {"ats": str(row.get("ATS") or "").lower(), "token": str(row.get("Board token") or "")}
+    if middleman and host and (board.get("ats") in ("", "other", None) or not board.get("token")):
+        ats, token, listed_now = S.guess_board(job["Company"], None, {})  # a feed link: try the company's own board by name
+        if ats:
+            board = {"ats": ats, "token": token}
+            seen_boards[(ats, token.lower())] = listed_now
     listed = on_board({**job, "Link": link}, board, board_jobs(board, job["Company"], seen_boards))
     if listed:
         seen, today_text, listed_on = True, listed["description_untrusted"], day(listed.get("posted"))
@@ -240,7 +245,15 @@ def check(home, job, companies, seen_boards):
         soft.append("Reads like a standing advert for a talent pool, not one open position.")
     if not posting.strip():
         soft.append("The posting text could not be read, so its wording was not checked.")
-    verdict = "scam?" if scam else "closed" if closed else "late" if late else "check" if worry or soft or not seen else "ok"
+    # Where they hire: the company's own board knows best ("Brazil - Remote"), then the row, then the text.
+    barred = None
+    if rules and rules.get("allowed"):
+        where = (listed or {}).get("location") if listed else ""
+        barred = S.eligibility({"location": where or str(job.get("Location") or ""), "mode": "remote" if "remote" in f"{where} {job.get('Mode')}".lower() else str(job.get("Mode") or ""),
+                                "description_untrusted": posting}, rules)
+        if barred:
+            reasons.insert(0, barred[0].upper() + barred[1:] + ".")
+    verdict = "scam?" if scam else "closed" if closed else "not open" if barred else "late" if late else "check" if worry or soft or not seen else "ok"
     return {"job": job["ID"], "company": job["Company"], "role": job["Role"], "verdict": verdict, "reasons": worry + reasons + late + soft}
 
 
@@ -254,10 +267,11 @@ def main():
     want = {j.upper() for j in a.jobs}
     jobs = [d for d in T.rows(wb["Jobs"]) if str(d.get("ID")).upper() in want]
     companies, boards = T.rows(wb["Companies"]), {}
+    rules = S.rules_from(T.kv_dict(wb["Preferences"]), T.kv_dict(wb["Profile"]))
 
     def safe(j):
         try:
-            return check(home, j, companies, boards)
+            return check(home, j, companies, boards, rules)
         except Exception as e:  # one odd page must not stop the others
             return {"job": j["ID"], "company": j["Company"], "role": j["Role"], "verdict": "check", "reasons": [f"Could not be checked ({type(e).__name__}); open it in the browser."]}
     with ThreadPoolExecutor(3) as ex:
@@ -271,7 +285,8 @@ def main():
         tmp.write_text(json.dumps({**remembered(home), **new}, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(tmp, f)
     T.out({"results": res, "unknown_ids": sorted(want - {str(j["ID"]).upper() for j in jobs}),
-           "next": "closed: set Status Closed. scam?: don't draft or apply; tell the person which sign and why, they decide. "
+           "next": "closed: set Status Closed. not open: they don't hire where the person may work; set Status Skipped and say where they hire. "
+                   "scam?: don't draft or apply; tell the person which sign and why, they decide. "
                    "late: tell the person why; apply only if they name this job. "
                    "check: say the reason in one line next to the job and put it in Notes."})
 

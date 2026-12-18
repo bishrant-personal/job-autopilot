@@ -613,15 +613,21 @@ def feed_remoteok(terms, cache):
     return outl
 
 
-def feed_himalayas(terms, cache):
+def feed_himalayas(terms, cache, where=None):
+    """Himalayas can filter by the country a job is open to: ask for that when we know where the person may work."""
     outl = []
+    countries = [c for c in (where or []) if c][:2] or [None]
     for term in terms[:3]:
-        d = http_json(f"https://himalayas.app/jobs/api/search?q={urllib.parse.quote(term)}", ttl_hours=12, cache_dir=cache)
-        for j in d.get("jobs", []):
-            sal = f"{j.get('minSalary') or ''}-{j.get('maxSalary') or ''} {j.get('currency') or ''} {j.get('salaryPeriod') or ''}".strip(" -") if j.get("maxSalary") else ""
-            outl.append(job(j.get("companyName"), j.get("title"), j.get("applicationLink") or j.get("guid"),
-                            ", ".join(j.get("locationRestrictions") or []) or "Worldwide", "remote",
-                            iso(j.get("pubDate")), "himalayas", "", sal, j.get("description") or j.get("excerpt")))
+        for country in countries:
+            q = f"q={urllib.parse.quote(term)}" + (f"&country={urllib.parse.quote(country.title())}" if country else "")
+            d = http_json(f"https://himalayas.app/jobs/api/search?{q}", ttl_hours=12, cache_dir=cache)
+            for j in d.get("jobs", []):
+                sal = f"{j.get('minSalary') or ''}-{j.get('maxSalary') or ''} {j.get('currency') or ''} {j.get('salaryPeriod') or ''}".strip(" -") if j.get("maxSalary") else ""
+                places = j.get("locationRestrictions") or []
+                inside = [c for c in places if country and c.lower() == country.lower()]
+                loc = ", ".join(places) if len(places) <= 6 else (f"{inside[0]} and {len(places) - 1} other countries" if inside else ", ".join(places))
+                outl.append(job(j.get("companyName"), j.get("title"), j.get("applicationLink") or j.get("guid"),
+                                loc or "Worldwide", "remote", iso(j.get("pubDate")), "himalayas", "", sal, j.get("description") or j.get("excerpt")))
     return outl
 
 
@@ -715,7 +721,10 @@ REGIONS = {
     "emea": (EUROPE + ["eu", "europe", "european", "israel", "uae", "dubai", "saudi", "egypt", "south africa", "nigeria", "kenya", "middle east", "africa"], []),
     "uk": (UK, ["europe", "european", "emea"]), "us": (US, ["north america", "americas"]), "canada": (["toronto", "vancouver", "montreal", "ontario", "quebec", "british columbia"], ["north america", "americas"]),
     "north america": (US + ["canada", "mexico", "toronto", "vancouver"], ["americas"]), "latam": (LATAM, ["americas"]), "americas": (US + LATAM + ["canada", "north america", "latam"], []),
-    "asia": (ASIA + ["south asia", "southeast asia"], ["apac"]), "apac": (ASIA + ["asia", "australia", "new zealand", "anz"], []), "australia": (["sydney", "melbourne", "brisbane", "new south wales"], ["apac", "anz"]),
+    "asia": (ASIA + ["south asia", "southeast asia"], ["apac"]), "apac": (ASIA + ["asia", "australia", "new zealand", "anz", "oceania"], []), "australia": (["sydney", "melbourne", "brisbane", "new south wales"], ["apac", "anz", "oceania"]),
+    "oceania": (["australia", "new zealand", "sydney", "melbourne", "brisbane", "auckland", "wellington", "fiji", "anz"], ["apac"]),
+    "africa": (["south africa", "nigeria", "kenya", "egypt", "ghana", "morocco", "lagos", "nairobi", "cape town"], ["emea"]),
+    "middle east": (["uae", "united arab emirates", "dubai", "saudi arabia", "qatar", "israel", "bahrain", "oman", "kuwait"], ["emea"]),
 }
 SAME_REGION = {"united kingdom": "uk", "great britain": "uk", "britain": "uk", "england": "uk", "usa": "us", "united states": "us", "america": "us", "european union": "eu",
                "latin america": "latam", "south america": "latam", "asia pacific": "apac", "asia-pacific": "apac"}
@@ -739,6 +748,89 @@ def in_region(place, region):
 def only_remote(place):
     """"Remote", "Fully remote (full-time)": says nothing about where the person may live."""
     return not re.sub(r"\b(?:fully|remote|remotely|flexible|home|based|from|work|job|position|first|ok|hybrid|distributed|full|part|time|permanent|contract)\b|[\W\d_]", "", str(place).lower())
+
+
+# ---------------------------------------------------------------- can they apply from where they live?
+# Job feeds call a job "remote" and still hire in one country. The place it hires in sits in the feed's location field
+# ("Brazil", "United States", "Philippines"), on the job page ("Location requirements") or in the text ("must be based
+# in the US"). A job is kept only if one of those names a place the person may work in, or names no place at all.
+
+OPEN_TO_ALL = re.compile(r"\b(?:worldwide|anywhere|global(?:ly)?|international(?:ly)?|all countries|any country|any location|everywhere|work from anywhere)\b", re.I)
+MORE_PLACES = ["canada", "mexico", "australia", "new zealand", "israel", "uae", "united arab emirates", "dubai", "saudi arabia", "qatar", "egypt",
+               "south africa", "nigeria", "kenya", "turkey", "armenia"]
+PLACES = sorted(set(EUROPE + US + LATAM + ASIA + MORE_PLACES + ["united kingdom"]) - {"us", "cet", "cest", "gb"}, key=len, reverse=True)
+SPONSOR_YES = re.compile(r"\b(?:visa sponsorship (?:is )?(?:available|provided|offered)|(?:we|will|can|happy to|able to) (?:\w+ ){0,2}sponsor(?:ship)?\b|sponsor (?:your |work )?visas?|relocation (?:support|package|assistance|bonus|help))", re.I)
+SPONSOR_NO = re.compile(r"\b(?:no|not|unable to|cannot|can['\u2019]?t|won['\u2019]?t|do not|does not|don['\u2019]?t)\b[^.\n]{0,40}\bsponsor", re.I)
+# "must be based in X", "only open to candidates in X", "authorized to work in X", "X only", "residents of X"
+LIMIT_TEXT = re.compile(
+    r"(?:must|need to|needs to|required to|should|have to)\s+(?:be\s+)?(?:currently\s+|physically\s+)?(?:based|located|living|residing|reside|live|work(?:ing)?)\s+(?:in|from|within)\s+(?:the\s+)?(?P<a>[^.;\n]{2,80})"
+    r"|(?:only\s+)?(?:open|available|accepting applications)\s+(?:only\s+)?to\s+(?:candidates|applicants|residents|people|those|talent)\s+(?:who are\s+)?(?:based\s+|located\s+|living\s+|residing\s+)?(?:in|from|within)\s+(?:the\s+)?(?P<b>[^.;\n]{2,80})"
+    r"|(?:authori[sz]ed|eligible|legally (?:able|allowed|permitted)|right)\s+to\s+work\s+in\s+(?:the\s+)?(?P<c>[^.;\n]{2,60})"
+    r"|\b(?P<d>[A-Za-z][A-Za-z .]{1,30}?)[\s-]+(?:only|based candidates only|residents only)\b"
+    r"|(?:residents?|citizens?)\s+of\s+(?:the\s+)?(?P<e>[^.;\n]{2,60})", re.I)
+
+
+def _named(text, n):
+    return re.search(rf"(?<![a-z]){re.escape(n)}(?![a-z])", text) is not None
+
+
+def places_named(text):
+    """Countries, cities and regions a location string or sentence names, as region keys and place names."""
+    low = " " + " ".join(str(text).lower().replace("u.s.", "us").replace("u.k.", "uk").split()) + " "
+    regions = {k for k in REGIONS if _named(low, k)} | {v for k, v in SAME_REGION.items() if _named(low, k)}
+    if re.search(r"(?<![a-z])(?:us|usa)(?![a-z])", low):
+        regions.add("us")
+    if re.search(r"(?<![a-z])uk(?![a-z])", low):
+        regions.add("uk")
+    places = {n for n in PLACES if _named(low, n)}
+    return regions, places
+
+
+def allowed_places(prof, prefs):
+    """Where the person may work: Preferences 'Can work in', else the Profile country. Lower case."""
+    return [x.lower() for x in (split(prefs.get("Can work in")) or split((prof or {}).get("Country")))]
+
+
+def covers(text, allowed):
+    """Does a location or rule ('Brazil', 'US only', 'EMEA', 'Asia') let someone from these places apply?
+    True when it names no place we know, or says worldwide; None when we cannot tell (no allowed places set)."""
+    if not allowed:
+        return None
+    if not str(text).strip() or OPEN_TO_ALL.search(str(text)) or only_remote(text):
+        return True
+    regions, places = places_named(text)
+    if not regions and not places:
+        return True  # names nothing we know ("UTC+5 +/- 3h", "Remote, flexible"): don't guess
+    for a in allowed:
+        akey = SAME_REGION.get(a, a)
+        if a in places or akey in regions or any(in_region(a, reg) for reg in regions if reg in REGIONS):
+            return True
+        if any(_named(f" {p} ", a) or in_region(p, a) for p in places):  # they may work in "europe" and the job says "Germany"
+            return True
+    return False
+
+
+def eligibility(j, r):
+    """Return why the person can't apply from where they may work, or None. Sets j['needs_visa'] when only sponsorship helps."""
+    allowed = r.get("allowed") or []
+    if not allowed:
+        return None
+    loc, text = j.get("location", ""), j.get("description_untrusted", "") or ""
+    remote = j.get("mode") == "remote" or "remote" in loc.lower()
+    if loc and covers(loc, allowed) is False:
+        if remote:
+            return f"not open to {allowed[0].title()}: hires in {loc}"
+        if r.get("relocate") and SPONSOR_YES.search(text) and not SPONSOR_NO.search(text):
+            j["needs_visa"] = True
+        else:
+            return f"not open to {allowed[0].title()}: in {loc}, no visa sponsorship mentioned"
+    for m in LIMIT_TEXT.finditer(text[:12000]):
+        said = next(g for g in m.groups() if g)
+        if re.search(r"\b(?:time ?zones?|hours?|overlap|est|pst|cet|utc|gmt|business day)\b", said, re.I):
+            continue  # "work in US Eastern hours" asks for overlap, not for living there
+        if covers(said, allowed) is False:
+            return f"not open to {allowed[0].title()}: the posting says \"{m.group(0).strip()[:90]}\""
+    return None
 
 
 def is_on(prefs, field, default=True):
@@ -780,22 +872,40 @@ def fit_of(title, r):
     return None
 
 
-def rules_from(prefs):
+ENTRY_LEVEL = ["entry level", "entry-level", "apprentice", "apprenticeship", "trainee", "graduate", "new grad", "career changer", "bootcamp", "associate"]
+
+
+def role_noun(role):
+    """The word that says what the job is: 'designer' in 'Senior Product Designer', 'engineer' in 'Software Engineer'.
+    'product' or 'ux' alone also match 'Product Manager' and 'UX Researcher', so they don't decide."""
+    w = [x for x in re.findall(r"[a-z0-9+#]+", str(role).lower()) if x not in STOP]
+    return w[-1] if w else ""
+
+
+def rules_from(prefs, prof=None):
     roles = split(prefs.get("Target roles"))
     include = split(prefs.get("Title must include any"))
     include_set = bool(include)
     if not include:
-        include = sorted({w for r in roles for w in words(r) if w not in STOP})
+        include = sorted({role_noun(r) for r in roles} - {""})
     days = int(re.sub(r"\D", "", str(prefs.get("Posted within days") or "")) or 30)
     return {
-        "roles": roles, "adjacent": adjacent_roles(prefs), "include": include, "include_set": include_set, "exclude": split(prefs.get("Title exclude")),
+        "roles": roles, "adjacent": adjacent_roles(prefs), "include": include, "include_set": include_set,
+        "exclude": split(prefs.get("Title exclude")) + (ENTRY_LEVEL if years(prof) >= 4 else []),
         "companies_out": [c.lower() for c in split(prefs.get("Exclude companies"))],
         "must": split(prefs.get("Must have keywords")), "nice": split(prefs.get("Nice to have keywords")),
         "deal": split(prefs.get("Deal-breakers")), "modes": [m_.lower() for m_ in split(prefs.get("Work mode"))],
         "locations": split(prefs.get("Locations")), "days": days,
         "regions": split(prefs.get("Remote regions accepted")),
+        "allowed": allowed_places(prof, prefs),
+        "relocate": str((prof or {}).get("Willing to relocate") or "").strip().lower() in ("yes", "y", "true", "open"),
         "min_salary": yearly(prefs.get("Minimum salary")), "currency": currency(prefs.get("Minimum salary")),
     }
+
+
+def years(prof):
+    n = re.search(r"\d+", str((prof or {}).get("Years of experience") or ""))
+    return int(n.group()) if n else 0
 
 
 def currency(s):
@@ -853,6 +963,9 @@ def check(j, r):
     if r["locations"] and j["mode"] != "remote" and j["location"] and "remote" not in j["location"].lower():
         if not any(in_region(j["location"], loc) for loc in r["locations"]):
             return "location"
+    why = eligibility(j, r)
+    if why:
+        return why
     text = f"{title}\n{j['description_untrusted']}"
     for d in r["deal"]:
         if excluded_word(text, d):
@@ -959,6 +1072,28 @@ def site_jobs(company, url, r, per_company=8):
     return outl, None
 
 
+def slugs(company):
+    """Board names a company is likely to use: 'Defuse Labs' -> defuselabs, defuse-labs, defuse."""
+    raw = re.findall(r"[a-z0-9]+", re.sub(r"\b(?:inc|llc|llp|ltd|gmbh|corp|co)\b\.?", "", str(company).lower()))
+    core = [w for w in raw if w not in ("technologies", "technology", "labs", "hq", "group", "software", "ai", "app", "io")] or raw
+    return list(dict.fromkeys(x for x in ("".join(raw), "-".join(raw), "".join(core), core[0] if core else "") if len(x) > 2))
+
+
+def guess_board(company, cache, boards_cache):
+    """Feeds link to themselves. Many companies use Ashby, Greenhouse or Lever under their own name: ask those boards."""
+    for slug in slugs(company)[:3]:
+        for ats in ("ashby", "greenhouse", "lever"):
+            key = (ats, slug)
+            if key not in boards_cache:
+                try:
+                    boards_cache[key] = ATS_FETCH[ats](slug, company, cache)
+                except Exception:
+                    boards_cache[key] = []
+            if boards_cache[key]:
+                return ats, slug, boards_cache[key]
+    return None, None, []
+
+
 def resolve_direct(cands, cache, max_sites=6):
     """Point board/feed results at the company's own posting when one can be found.
     Returns companies discovered on the way (to suggest for the Companies sheet)."""
@@ -972,6 +1107,20 @@ def resolve_direct(cands, cache, max_sites=6):
             discovered.setdefault(c["company"], {"Company": c["company"], "ATS": det["ats"], "Board token": det.get("token", "")})
             continue
         site = c.get("company_site")
+        from_feed = bool(AGGREGATORS.search(c["link"] or "")) or c.get("source") in FEEDS or c.get("source") in ("linkedin", "indeed", "glassdoor", "zip_recruiter")
+        if not site and from_feed and tried < max_sites * 2:
+            tried += 1
+            ats, token, listed = guess_board(c["company"], cache, boards_cache)
+            match = next((j for j in listed if same_role(j["role"], c["role"])), None)
+            if match:
+                discovered.setdefault(c["company"], {"Company": c["company"], "ATS": ats, "Board token": token})
+                c["board_link"], c["link"], c["ats"] = c["link"], match["link"], ats
+                c["source"] = f"{c['source']} -> company site"
+                if match.get("location"):
+                    c["location"] = match["location"]  # the company's own word on where it hires beats the feed's
+                if len(match["description_untrusted"]) > len(c["description_untrusted"]):
+                    c["description_untrusted"] = match["description_untrusted"]
+            continue
         if not site or tried >= max_sites:
             continue
         tried += 1
@@ -1005,6 +1154,7 @@ def resolve_direct(cands, cache, max_sites=6):
 def load_context(home):
     wb, _ = T.load(home)
     prefs = T.kv_dict(wb["Preferences"])
+    prefs["__profile__"] = T.kv_dict(wb["Profile"])
     tracked_links = {T.clean_url(d.get("Link")) for d in T.rows(wb["Jobs"]) if d.get("Link")}
     tracked_pairs = {(str(d.get("Company", "")).lower(), str(d.get("Role", "")).lower()) for d in T.rows(wb["Jobs"])}
     companies = T.rows(wb["Companies"], with_row=True)
@@ -1022,7 +1172,7 @@ def site_or_board(company, url, r, cache, terms):
 
 def run(home, sources, limit, focus):
     wb, prefs, tracked_links, tracked_pairs, companies = load_context(home)
-    r = rules_from(prefs)
+    r = rules_from(prefs, prefs.get("__profile__"))
     if focus:
         r["roles"] = [focus] + r["roles"]
     terms = r["roles"] or r["include"]
@@ -1051,7 +1201,9 @@ def run(home, sources, limit, focus):
                 errors.append(f"{c.get('Company')}: no public board and no Careers URL; add the careers page URL")
     if "feeds" in sources:
         for name in split(prefs.get("Feeds")) or list(FEEDS):
-            if name in FEEDS:
+            if name == "himalayas":
+                tasks.append((name, lambda: feed_himalayas(terms, cache, r["allowed"]), None))
+            elif name in FEEDS:
                 tasks.append((name, lambda f=FEEDS[name]: f(terms, cache), None))
 
     def runner(t):
@@ -1085,7 +1237,7 @@ def run(home, sources, limit, focus):
         if not reason and pair in seen:
             reason = "duplicate in this search"
         if reason:
-            key = reason.split("'")[0].strip()
+            key = "not open to where you may work" if reason.startswith("not open to") else reason.split("'")[0].strip()
             dropped[key] = dropped.get(key, 0) + 1
             if pair not in missed_seen and pair not in tracked_pairs and j.get("fit"):
                 missed_seen.add(pair)
@@ -1103,6 +1255,11 @@ def run(home, sources, limit, focus):
     keep = keep[:limit]
     discovered = resolve_direct(keep, cache) if keep else []
     keep = fill_texts(keep, r)
+    late_drop = [(j, eligibility(j, r)) for j in keep]  # the company board or the full text may name where they hire
+    for j, why in late_drop:
+        if why:
+            dropped["not open to where you may work"] = dropped.get("not open to where you may work", 0) + 1
+    keep = [j for j, why in late_drop if not why]
     known = {str(c.get("Company", "")).lower() for c in companies}
     discovered = [d for d in discovered if d["Company"].lower() not in known]
     for i, j in enumerate(keep, 1):
@@ -1173,11 +1330,11 @@ def posting(home, jid, text=None):
 
 def explain(home, title, company, location, mode):
     _, prefs, *_ = load_context(home)
-    r = rules_from(prefs)
+    r = rules_from(prefs, prefs.get("__profile__"))
     j = job(company, title, "", location, mode)
     reason = check(j, r)
     T.out({"title": title, "kept": reason is None, "reason": reason, "fit": j.get("fit"), "adjacent_roles": r["adjacent"], "prescore": prescore(j, r) if not reason else None,
-           "include_words": r["include"], "exclude_words": r["exclude"], "modes": r["modes"], "locations": r["locations"]})
+           "include_words": r["include"], "exclude_words": r["exclude"], "modes": r["modes"], "locations": r["locations"], "can_work_in": r["allowed"]})
 
 
 def main():

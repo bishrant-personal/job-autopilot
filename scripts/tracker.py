@@ -32,7 +32,7 @@ except ImportError:
     print(json.dumps({"error": "openpyxl is missing. Run: python -m pip install openpyxl"}))
     sys.exit(2)
 
-SCHEMA = 8
+SCHEMA = 9
 POINTER = Path.home() / ".job-autopilot.json"
 MAX_ROWS = 5000          # styling and validation reach this far
 MAX_ROW_HEIGHT = 150     # points; taller text scrolls inside the cell
@@ -152,6 +152,7 @@ PREF_SEED = [
     ("Target", "Deal-breakers", "", "Plain words, e.g. on-call, crypto, unpaid trial"),
     ("Target", "Industries", "", ""),
     ("Target", "Company size", "", "e.g. startup, 50-500, enterprise"),
+    ("Where", "Can work in", "", "Countries where you may legally work, e.g. Nepal, Netherlands. Blank = your Profile country. Jobs that hire only elsewhere are left out, even remote ones"),
     ("Where", "Locations", "", "Cities or countries, comma separated"),
     ("Where", "Work mode", "remote, hybrid", "remote / hybrid / onsite"),
     ("Where", "Remote regions accepted", "", "e.g. worldwide, Europe, APAC, US"),
@@ -183,7 +184,7 @@ PREF_SEED = [
     ("Run", "Growth review after", "5", "After this many new applications, Claude looks across them and says what to improve in your CV, portfolio and skills; 0 = only when you ask"),
     ("Run", "Voluntary questions", "decline", "decline = 'prefer not to say'; profile = use Profile values"),
 ]
-NEW_PREFS = {"Highest effort", "Full effort from", "Full effort jobs per day", "Prepare ahead"}  # added to trackers made before layout 8
+NEW_PREFS = {"Highest effort", "Full effort from", "Full effort jobs per day", "Prepare ahead", "Can work in"}  # added to trackers made before layout 9
 BANK_SEED = [
     "Why do you want to work here?", "Why are you a good fit for this role?",
     "Tell us about yourself.", "What are your salary expectations?",
@@ -212,7 +213,12 @@ POINTER_COPY = Path.home() / "JobAutopilot.location.txt"  # second pointer, plai
 def likely_homes():
     h = Path.home()
     roots = [h, h / "Documents", h / "OneDrive" / "Documents", h / "OneDrive", h / "Desktop", h / "Dropbox"]
-    return [r / "JobAutopilot" for r in roots]
+    homes = [r / "JobAutopilot" for r in roots]
+    mnt = h / "mnt"  # Cowork and the device shell mount the person's shared folders here
+    if mnt.is_dir():
+        for d in sorted(mnt.iterdir()):
+            homes += [d, d / "JobAutopilot"]
+    return homes
 
 
 def shared_folder():
@@ -1237,14 +1243,30 @@ class WriteLock:
                 return self
             except FileExistsError:
                 try:
-                    if time.time() - self.path.stat().st_mtime > 120:  # left behind by a crashed run
-                        self.path.unlink()
+                    if self.path.stat().st_size == 0 or time.time() - self.path.stat().st_mtime > 120:
+                        # empty = released where deleting is not allowed; old = left behind by a crashed run
+                        if self._take_over():
+                            WriteLock.depth = 1
+                            return self
                         continue
                 except FileNotFoundError:
                     continue
                 if time.time() - start > self.wait:
                     out({"error": "Another job-autopilot write is still running (tracker .tracker.lock). Try again shortly."}, 1)
                 time.sleep(0.2)
+
+    def _take_over(self):
+        """Claim a lock file that can't be deleted: write our pid into it and check no one else did at the same moment."""
+        me = f"{os.getpid()}-{time.time()}"
+        try:
+            self.path.write_text(me, encoding="utf-8")
+            time.sleep(0.05)
+            if self.path.read_text(encoding="utf-8") == me:
+                self.fd = None
+                return True
+        except OSError:
+            pass
+        return False
 
     def __exit__(self, *exc):
         WriteLock.depth -= 1
@@ -1256,6 +1278,11 @@ class WriteLock:
             self.path.unlink()
         except FileNotFoundError:
             pass
+        except PermissionError:  # deleting is not allowed here (Cowork): empty means free
+            try:
+                self.path.write_text("", encoding="utf-8")
+            except OSError:
+                pass
 
 
 def export_md(home, wb):
@@ -1338,6 +1365,7 @@ def cmd_gaps(home):
         "missing_preferences": [d["Field"] for d in rows(wb["Preferences"])
                                 if d.get("Field") in ("Target roles", "Title must include any", "Locations")
                                 and not d.get("Value")],
+        "where_they_may_work": (kv_dict(wb["Preferences"]).get("Can work in") or kv_dict(wb["Profile"]).get("Country") or "unknown: ask before searching"),
         "experience_rows": len(rows(wb["Experience"])),
         "education_rows": len(rows(wb["Education"])),
         "works_rows": len(rows(wb["Works"])),
@@ -1477,6 +1505,8 @@ def cmd_doctor(home):
             add("fail", f"Profile is missing {f}", "Run /job-autopilot:setup or fill the Profile sheet")
     if not prefs.get("Target roles"):
         add("fail", "No target roles in Preferences", "Fill Target roles")
+    if not (prefs.get("Can work in") or prof.get("Country")):
+        add("fail", "Not known where you may work", "Fill Profile Country, and Preferences Can work in if you may work in more countries")
     docs = rows(wb["Documents"])
     resume = [d for d in docs if str(d.get("Kind", "")).lower() == "resume"]
     if not resume:
