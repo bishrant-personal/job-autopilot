@@ -54,6 +54,12 @@ Results from boards and LinkedIn are matched back to the company's own posting w
 
 Pages without a public API are read with `jobsearch.py page`. It uses plain HTTP first and Playwright (headless Chromium) only when a page needs JavaScript. It respects robots.txt, and when a site shows a bot check it stops and hands the page to your own browser. It never tries to get past bot protection.
 
+## Only jobs you can apply for
+
+Job feeds call a job "remote" and still hire in one country. The search reads where each job hires: the feed's location field, the company's own job board (it looks up the company's Ashby, Greenhouse or Lever board by name when the feed links only to itself), and sentences in the posting like "must be based in the US" or "open to candidates in the EU". A job is kept only when one of them names a place you may work in, or names no place at all. Working US hours or overlapping with a time zone is not mistaken for living there.
+
+You may work in the country in your Profile, and in any country you add under `Can work in` in Preferences. An office job abroad is kept only when you are willing to relocate and the posting offers visa sponsorship or relocation help. `postcheck.py` checks it again against the company's board before anything is written, and the submit step refuses a job that is `not open` to you.
+
 Filters come from the Preferences sheet: title words to include and exclude, locations, work mode, remote regions, posting age, deal-breakers, must-have keywords and minimum salary. To see why a title was dropped, run `jobsearch.py explain "<title>"`.
 
 ## Similar roles and worth-a-try jobs
