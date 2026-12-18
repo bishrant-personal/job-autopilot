@@ -54,5 +54,5 @@ The `job-autopilot` skill handles plain requests ("find me jobs", "apply", "what
 ## 5. Optional extras (ask first, one line each)
 
 - `python scripts/install.py --with-jobspy`: searches LinkedIn and Indeed without opening the browser (needs Python 3.10+).
-- `python scripts/install.py --with-playwright`: reads job pages that need JavaScript without opening the browser.
+- `python scripts/install.py --with-playwright`: also downloads a browser for reading job pages in the background. Applying on company sites does not need it when Chrome or Edge is installed.
 - Claude in Chrome extension: lets Claude fill in applications in their Chrome. They install it from the Chrome Web Store and sign in.

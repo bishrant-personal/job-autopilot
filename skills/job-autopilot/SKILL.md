@@ -9,7 +9,7 @@ description: Find jobs and apply to them for the user from a local Excel tracker
 |---|---|---|
 | 1. Learn the person | `/job-autopilot:setup` | Profile, work, education, works, stories, target companies, writing style, answer bank |
 | 2. Find and shortlist | `/job-autopilot:hunt` | Scripted search, scored shortlist in **Jobs**, extra questions in **Extra Fields**, drafts, tracker opened for approval |
-| 3. Apply | `/job-autopilot:apply` | Approved jobs submitted in the person's browser, every answer and problem recorded |
+| 3. Apply | `/job-autopilot:apply` | Approved jobs submitted on company sites (helper window) and LinkedIn (their browser), every answer and problem recorded |
 | Fix | `/job-autopilot:doctor` | Health check, stuck jobs, open issues walked through one by one |
 | Look | `/job-autopilot:sheet` | Opens the tracker on the Dashboard with a status line |
 | Automate | `/job-autopilot:schedule` | Runs a search, summary or follow-up at set times |
@@ -78,7 +78,13 @@ $S run [--sources companies,feeds,boards] [--limit 30] [--focus "..."]
 $S show 1 4 9   |   $S detect <careers URL...>   |   $S explain "<title>" [--location ..] [--mode ..]
 $S page <url> [--render auto|always|never]   # read any page as text; Playwright only if JS is needed; stops at bot checks
 $S fields <application url>               # read a form's questions headless; never types or submits
+$S resolve <link>                         # the company's real link behind a LinkedIn or tracking link
+$S adjacent                               # roles that overlap with the target roles
 $S linkedin [--easy] [--days 3]           # LinkedIn search URLs for the person's browser (references/linkedin.md)
+
+W="python ${CLAUDE_PLUGIN_ROOT}/scripts/sitebrowser.py"   # apply on company sites, see references/company-sites.md
+$W open <link> --title "<role>" | fill --json @f | upload --file <resume> | next | signin | signup | wait | submit --job <ID> | stop
+python ${CLAUDE_PLUGIN_ROOT}/scripts/accounts.py list|add|reveal|remove <site>   # sign-ins, kept in the computer's keychain
 
 C="python ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py"
 $C facts letters/JOB-0001.md --job JOB-0001   # numbers, years, names, skills, credentials not backed by the data
@@ -110,11 +116,15 @@ This plugin ships four subagents. Fan them out in **one message** so they run at
 | `letter-writer` | drafts the letter, loops writecheck + facts + privacy until clean | job |
 | `draft-reviewer` | cold read as the hiring manager, verdict and fixes | draft |
 
-The main session keeps: talking to the person, approvals, anything in the person's browser (LinkedIn, logins, every submit). **Submits are never parallel**: one browser, one job at a time.
+The main session keeps: talking to the person, approvals, the helper window and the person's browser (LinkedIn, sign-ins, every submit). **Submits are never parallel**: one browser, one job at a time.
+
+## Three kinds of match
+
+Every hunt covers **Primary** (the role they asked for), **Adjacent** (other titles with much the same work and requirements) and **Stretch** (they miss some requirements; shown separately with what is missing, so they can decide). Rules: `references/adjacent-roles.md`.
 
 ## Statuses
 
-Jobs: `Shortlisted` → (approved) `Ready` → `Applying` → `Applied`. Side exits: `Needs you` (an answer only the person can give), `Blocked` (login, account, captcha, broken page), `Unconfirmed` (submitted but no confirmation seen: never re-submit), `Closed` (posting gone), `Skipped`. The person may later set `Rejected`, `Interview`, `Offer`.
+Jobs: `Shortlisted` → (approved) `Ready` → `Applying` → `Applied`. Side exits: `Needs you` (an answer only the person can give), `Blocked` (broken page, refused window), `Unconfirmed` (submitted but no confirmation seen: never re-submit), `Closed` (posting gone), `Skipped`. The person may later set `Rejected`, `Interview`, `Offer`.
 
 Extra Fields: `Drafted - check` → `Confirmed` → `Submitted`, or `Needs you`. Timing: `Before applying` (pre-scan) or `After applying` (appeared mid-application; recorded with what was submitted).
 
@@ -123,8 +133,8 @@ Issues: one row per problem, `Owner` You/Claude, `State` Open/Fixed/Won't fix, w
 ## Hard rules
 
 1. **Never invent facts.** Answers, letters and form values come only from the tracker or the person. Unknown and required = `Needs you`. Run `checks.py facts` on letters and long answers, `writecheck.py` on anything written, `checks.py privacy` on everything typed into a form.
-2. **Only approved jobs are submitted.** Approval = `Approve: Yes` in the sheet or the person naming IDs in chat. Before applying, list them and open the tracker.
-3. **Hand gates to the person, never work around them:** captchas, bot checks and anti-bot challenge pages (no stealth browsers, fingerprint spoofing, proxies or solvers), logins and 2FA, account creation, payments, assessments, ID or background-check consent, anything asking for passwords, SSN or bank details. Record an issue and move on.
+2. **Only approved jobs are submitted.** Approval = `Approve: Yes` in the sheet or the person naming IDs in chat. "Approve all" does not include stretch jobs. Before applying, list them and open the tracker.
+3. **Sign-ins are yours to do, the rest of the gates are not.** On company sites, sign in with the saved account or create one if Preferences `Create accounts` is yes, only through `sitebrowser.py signin|signup`: passwords stay in the computer's keychain, never in chat, never typed with another tool. The person's: **payments** (always stop and tell them), captchas and bot checks (fill everything first, then one click from them; no stealth browsers, fingerprint spoofing, proxies or solvers), phone or authenticator codes, assessments, ID or background-check consent, SSN or bank details. Nobody there: record an issue and move on.
 4. **Daily cap** from Preferences; a few seconds between submits; one tab.
 5. **Voluntary demographic questions** follow Preferences `Voluntary questions` (default decline).
 6. **Legal attestations** only from a confirmed Answer Bank entry.
@@ -148,6 +158,8 @@ Issues: one row per problem, `Owner` You/Claude, `State` Open/Fixed/Won't fix, w
 - `references/fields.md`: field extractor, field sorting, extra-field handling, ATS notes.
 - `references/browser.md`: choosing and driving Chrome, the desktop browser, Edge or Firefox.
 - `references/plain-help.md`: explaining problems to non-developers and fixing them together.
+- `references/company-sites.md`: applying on company sites in the helper window, sign-ins, accounts, codes, payments.
+- `references/adjacent-roles.md`: adjacent roles and stretch jobs, how to score, show and write for them.
 - `references/linkedin.md`: LinkedIn search, following external apply links to the company site, Easy Apply, gaps and honest workarounds.
 - `references/writing.md`: distilling `style.md`; saving letters and answers.
 - `references/troubleshooting.md`: every failure type with the fix, the status to set and who owns it.

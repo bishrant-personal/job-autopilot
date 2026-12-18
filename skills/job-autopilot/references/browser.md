@@ -1,5 +1,7 @@
 # Browser control
 
+**Company sites go through the helper window** (`company-sites.md`). This file is for LinkedIn, other job boards, and any site that refuses the helper window.
+
 The person chooses the browser in setup (`Browser` in Preferences). Use their real, signed-in browser when possible: job sites remember their logins and saved details there.
 
 ## chrome (default): Claude in Chrome extension
@@ -34,6 +36,6 @@ Check current flags with `npx @playwright/mcp@latest --help` before adding; they
 ## Pace and safety (every browser)
 
 - One application at a time, one tab, a few seconds between submits.
-- Sign-in walls, captcha, "verify you are human": stop, tell the person, wait for them to finish, then continue that same job. If they are away, mark `Blocked` and move on.
+- A sign-in page: if the browser has already filled the saved password, press Sign in. Otherwise the person signs in. Captcha, "verify you are human": stop, tell the person, wait for them to finish, then continue that same job. If they are away, mark `Blocked` and move on.
 - Before the final submit in `review` mode: show company, role, the letter's first line and every extra answer, and wait for "go".
 - After submit: confirm with page text ("Thank you", "Application submitted", a confirmation number) before marking `Applied`. No confirmation after one re-read → `Unconfirmed` with an Issue `submit-unconfirmed` (Owner You), never `Applied`, and never click submit a second time.

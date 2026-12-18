@@ -43,16 +43,17 @@ Navigate to the card's `link`, run `linkedin_page.js` again. `job.apply` is one 
 
 ## 3. Resolve external links (the extra layer)
 
-1. If `job.external_href` is set, that is the destination.
-2. Otherwise click the Apply button once. It opens a new tab. Read the new tab's URL (`tabs_context_mcp`), then close that tab and return to LinkedIn.
-3. Clean the URL: drop tracking parameters (`utm_*`, `source`, `gh_src`, `lever-source`, `ref`).
+1. If `job.external_href` is set, that is the destination (LinkedIn's `safety/go` wrapper is already removed).
+2. Otherwise click the Apply button once. If LinkedIn shows a reminder first, press **Continue applying**. It opens a new tab: read its URL (`tabs_context_mcp`), close it and return to LinkedIn.
+   No new tab in the list? Run this first with the JavaScript tool, click again, then read `window.__ja`: `const o = window.open; window.open = u => { window.__ja = String(u); window.open = o; return null; };`
+3. `jobsearch.py resolve "<url>"` removes wrappers and tracking and names the hiring system.
 4. `jobsearch.py detect "<url>"`:
    - a known ATS (greenhouse, lever, ashby, workable, recruitee, smartrecruiters, workday, breezy, personio): the job's `Link` becomes this URL, `ATS` is set, Source stays `linkedin`. Put the LinkedIn URL in Notes. Offer to add the company to Companies (its whole board becomes searchable next time).
    - a generic careers page instead of the posting: `jobsearch.py page "<url>"` lists its job links; pick the one whose title matches; if none matches, the posting may be stale: mark it `maybe stale` in Notes and score it lower.
    - `blocked` (robots or bot check): keep the URL, pre-scan in the browser later.
 5. `job-add` dedupes on the cleaned link and on company + role, so a job found both on LinkedIn and on the company board is tracked once.
 
-From here the job follows the normal flow: `form-scout` agents pre-scan its form headless, `letter-writer` drafts, the person approves, `/job-autopilot:apply` submits on the company site.
+From here the job follows the normal flow: `form-scout` agents pre-scan its form headless, `letter-writer` drafts, the person approves, `/job-autopilot:apply` submits on the company site through the helper window (`company-sites.md`). Nothing more happens on LinkedIn for these jobs.
 
 ## 4. Easy Apply
 
@@ -73,7 +74,7 @@ Only for approved jobs, inside `/job-autopilot:apply`, one at a time:
 | Gap | Way round it |
 |---|---|
 | External apply hides the destination behind a click | Click once in the person's browser and read the new tab URL (section 3), or take `job_url_direct` from JobSpy |
-| Destination is a Workday, Taleo, iCIMS or SuccessFactors account wall | The person creates the account once (their password manager). Group that company's jobs so one login covers them; Issue `login-wall`, Owner You |
+| Destination is a Workday, Taleo, iCIMS or SuccessFactors account wall | `sitebrowser.py signup` or `signin` (`company-sites.md`). Group that company's jobs so one sign-in covers them |
 | Same job posted on LinkedIn and the company board | Dedupe on cleaned link and company + role; prefer the company link |
 | Reposted or ghost postings | Resolve to the company board; no matching role there, or posted 30+ days ago and "Reposted": lower the score, note `maybe stale` |
 | JobSpy LinkedIn search returns 429 | Switch to the browser search above for that run; do not loop |

@@ -42,6 +42,8 @@ $S explain "Senior Product Designer" --location Berlin --mode hybrid   # why a t
 
 Use it for: companies with a custom careers site (find the job links), postings from feeds whose description is thin, and checking a posting is still open before applying. Prior art for heavier crawling: [Crawl4AI](https://github.com/unclecode/crawl4ai), not needed here.
 
+Every run also searches the adjacent roles (`adjacent-roles.md`) and marks each candidate `fit` Primary or Adjacent; up to a third of the places go to adjacent ones.
+
 ## 3. Score (Claude)
 
 For each candidate worth a look (prescore top first), `show` the description and score 0-100 against the brief. Reason about fit; do not keyword-count.
@@ -57,7 +59,7 @@ Hard stops (do not shortlist): sponsorship needed but the posting says none; a r
 
 `Why it fits`: one line, two strongest real reasons + the biggest gap, e.g. "6 yrs B2B SaaS, led design system; gap: no healthcare".
 
-Shortlist the top `Shortlist size` with `Match >= Minimum match` in one `tracker.py job-add` (Company, Role, Location, Mode, Salary, Posted, Source, ATS, Link, Match, Why it fits).
+Shortlist the top `Shortlist size` with `Match >= Minimum match`, plus up to `Stretch jobs shown` stretch jobs scoring from `Stretch minimum match` (Fit `Stretch`, `Gaps` filled in), in one `tracker.py job-add` (Company, Role, Location, Mode, Salary, Posted, Source, ATS, Link, Match, Fit, Why it fits, Gaps).
 
 ## 4. Browser search (fallback)
 

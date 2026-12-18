@@ -24,7 +24,7 @@ claude plugin install job-autopilot@job-autopilot
 
 Update after changes: `claude plugin marketplace update job-autopilot` then `claude plugin update job-autopilot@job-autopilot`, and restart Claude Code.
 
-Needs Python 3.9+ with `openpyxl` (`python -m pip install openpyxl`), plus one browser connection: the Claude in Chrome extension, the Claude desktop browser, or Playwright MCP for Edge or Firefox. Optional: `python -m pip install -U python-jobspy` (Python 3.10+) to search LinkedIn, Indeed and Glassdoor without the browser, and `python -m pip install playwright && python -m playwright install chromium` to read JavaScript-only pages without it.
+Needs Python 3.9+ with `openpyxl`, `playwright` and `keyring` (`python -m pip install openpyxl playwright keyring`) and Chrome or Edge. LinkedIn also needs one browser connection: the Claude in Chrome extension, the Claude desktop browser, or Playwright MCP for Edge or Firefox. Optional: `python -m pip install -U python-jobspy` (Python 3.10+) to search LinkedIn, Indeed and Glassdoor without the browser, and `python -m pip install playwright && python -m playwright install chromium` to read JavaScript-only pages without it.
 
 ## Use
 
@@ -32,7 +32,7 @@ Needs Python 3.9+ with `openpyxl` (`python -m pip install openpyxl`), plus one b
 |---|---|
 | `/job-autopilot:setup` | Asks where to keep your data folder, then you hand over your resume, 3-5 cover letters, education material and work. It fills the tracker, asks only what is missing, builds your story bank and target-company list, and writes a style guide from your letters. |
 | `/job-autopilot:hunt` | Searches company job boards and remote-job APIs by script (and LinkedIn/Indeed through JobSpy, or the browser), filters by your preferences, and scores the matches. It checks each application form for extra questions, drafts the letters and answers, and opens the tracker for your approval. |
-| `/job-autopilot:apply` | Shows what it will apply to, then applies to approved jobs one at a time, recording every answer and every problem. |
+| `/job-autopilot:apply` | Shows what it will apply to, then applies to approved jobs one at a time, on company sites and LinkedIn, recording every answer and every problem. |
 | `/job-autopilot:doctor` | Health check, then a walk-through of stuck applications and open issues with the fix for each. |
 | `/job-autopilot:sheet` | Opens the tracker on the Dashboard with a status line. |
 | `/job-autopilot:schedule` | Runs a search, a summary or follow-up drafts automatically at set times (app: Scheduled tasks; terminal: the computer's scheduler). |
@@ -54,6 +54,25 @@ Pages without a public API are read with `jobsearch.py page`. It uses plain HTTP
 
 Filters come from the Preferences sheet: title words to include and exclude, locations, work mode, remote regions, posting age, deal-breakers, must-have keywords and minimum salary. To see why a title was dropped, run `jobsearch.py explain "<title>"`.
 
+## Similar roles and worth-a-try jobs
+
+Every hunt covers three groups, shown in the tracker's `Fit` column:
+
+- **Primary**: the roles you asked for.
+- **Adjacent**: other titles with much the same work and requirements. A graphic designer also sees brand, visual and marketing designer jobs. Edit the list in Preferences.
+- **Stretch**: jobs where you miss some requirements, listed separately with what is missing. You decide whether to try.
+
+## Applying on company sites
+
+`sitebrowser.py` opens a helper window (your Chrome or Edge with its own profile) and finds the way from any link to the form: LinkedIn redirects, cookie banners, Apply buttons, new tabs, "apply manually", embedded and multi-step forms. Then it fills, uploads and submits once.
+
+- **Sign-ins**: it signs in with saved accounts and, if you allow it, creates accounts where a company requires one. Passwords live in your computer's keychain. Claude never sees them, and each is only typed on the site it was saved for.
+- **Payments**: it stops and tells you.
+- **Captchas**: it does not solve them. Everything else is filled first, so you tick one box and it carries on.
+- **Sites that refuse the helper window** are opened in your own browser instead.
+
+`python tests/test_sitebrowser.py` checks all of this against a fake company site on your computer.
+
 ## Your data folder
 
 You choose where it lives (default `~/JobAutopilot`; a folder in your own workspace works too, and it keeps itself out of git). Later sessions find it on their own, and every session starts by telling you where it is. `tracker.py move <folder>` moves it.
@@ -65,6 +84,8 @@ profile/          personal.md, skills.md, experience.md, education.md, works.md,
                   answers.md, preferences.md (generated from the tracker on every save)
                   understanding.md, context.md, style.md (written with you)
 docs/ letters/    your files, and one letter per job
+accounts.json     which job sites have an account (no passwords)
+browser-profile/  the helper window's own profile (its sign-ins)
 ```
 
 Claude reads `INDEX.md` and then only the files a task needs, which keeps token use low.
@@ -74,7 +95,7 @@ Claude reads `INDEX.md` and then only the files a task needs, which keeps token 
 `tracker.xlsx`, with tabs grouped by colour:
 
 - **Dashboard**: pipeline counts, today against your daily cap, and a "What needs you" list that refreshes on every change.
-- **Jobs**: one row per job, with Approve, Status (coloured), a Match colour scale, link, letter and open-question count.
+- **Jobs**: one row per job, with Approve, Status (coloured), a Match colour scale, Fit, what is missing, link, letter and open-question count.
 - **Extra Fields**: every extra question a site asks, with the answer, where it came from, when it was captured (before or during the application) and its state.
 - **Issues**: every failure, what happened, the next step, and who owns it (you or Claude).
 - **Companies** and **Preferences**: what to search and how to filter.
@@ -106,10 +127,10 @@ Submitting is never parallel: one browser, one job at a time.
 
 - It never invents facts. Anything it cannot answer from your data comes back to you as **Needs you**.
 - It submits only jobs you approved, up to a daily cap, one at a time.
-- It stops at logins, captchas, account creation, payments, assessments and ID checks, and hands them to you.
+- It handles sign-ins and accounts on company sites. It stops at payments, captchas, phone codes, assessments and ID checks, and hands them to you.
 - If a submit was not confirmed, the job is marked **Unconfirmed** and is never resubmitted automatically.
 - Some boards, LinkedIn among them, restrict automated use in their terms. LinkedIn is used only in your own logged-in browser, at a low cap, and only if you say yes in setup. External applications go to the company's own site.
-- It never types identity numbers, bank or card details or passwords into a form; you do that.
+- It never types identity numbers, bank or card details; you do that.
 - Everything stays on your machine. Your data leaves it only through the application forms you approved and as search keywords sent to job APIs.
 
 ## Prior art this borrows from

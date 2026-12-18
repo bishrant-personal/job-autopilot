@@ -11,7 +11,7 @@ Tell the person at the end of the run, grouped: "3 need you: ..." with the next 
 
 - **Fail closed.** If unsure whether something worked, assume it did not and say so. Never mark `Applied` without a confirmation on the page.
 - **Never retry a submit blindly.** A submit that may have gone through becomes `Unconfirmed`. Retrying risks a duplicate application, which looks worse than a missed one.
-- **Never work around a gate.** Captchas, bot checks, logins, 2FA codes, account creation, payments and assessments are the person's.
+- **Never work around a gate.** Company-site sign-ins and accounts are yours through `sitebrowser.py` (`company-sites.md`). Captchas, bot checks, phone codes, payments and assessments are the person's.
 - **One retry, then record.** Retrying the same action three times wastes the run and can trip rate limits.
 - **Keep what was typed.** Before giving up on a half-filled form, write any answers typed so far to Extra Fields (`Timing: After applying`, `State: Drafted - check`) so the next attempt is fast.
 
@@ -35,9 +35,12 @@ Tell the person at the end of the run, grouped: "3 need you: ..." with the next 
 
 | Type | Symptom | Do | Status / owner |
 |---|---|---|---|
-| login-wall | Sign-in page before the form | Ask the person to sign in in that tab, then continue. Away? Record and move on | Needs you, Owner You, Retry Yes |
-| account-required | "Create an account" (Workday, iCIMS, Taleo) | The person creates it (password is theirs). Then re-run apply for that job | Blocked, Owner You, Retry Yes |
-| captcha | Captcha, "verify you are human", Cloudflare check | Stop. The person solves it in the tab; continue after | Needs you, Owner You |
+| login-wall | Sign-in page before the form | `sitebrowser.py signin`. No saved account: `signup`, or the person signs in once in the helper window. Password refused: do not retry, `accounts.py add <site>` | Issue only if it still fails: Needs you, Owner You, Retry Yes |
+| account-required | "Create an account" (Workday, iCIMS, Taleo) | `sitebrowser.py signup` if `Create accounts` is yes; blank: ask once | Issue only if refused: Needs you, Owner You, Retry Yes |
+| email-code | The site emailed a code or link | `Email codes` = read: take it from their open mail tab. Otherwise ask | Needs you, Owner You, Retry Yes |
+| payment | The site asks for money | Stop. Tell the person what, how much, the link, and that it may be a scam | Needs you, Owner You, Retry No |
+| captcha | Captcha, "verify you are human", Cloudflare check | Fill everything first, then the person ticks it in the window (`wait`) and you continue | Needs you, Owner You |
+| bot-check | `denied`: the site refuses the helper window | Use the person's own browser for that job. Do not retry in the helper window | Issue if that fails too |
 | assessment | Timed test, coding challenge, personality test, video interview | Never take it. Record with the link | Needs you, Owner You, Retry No |
 | iframe-form | Field extractor returns no fields but `frames` has an ATS URL | Open the frame URL directly, extract again | No issue if it works |
 | field-not-registering | Typed value disappears, or "required" error stays after filling | Use the browser's typing / form-input tool instead of setting `.value` by script; click out of the field (blur); for dropdowns open the list and click the option | Issue if still failing, Owner Claude |

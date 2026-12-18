@@ -27,9 +27,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import adjacent as ADJ  # noqa: E402
 import tracker as T  # noqa: E402
 
-UA = "job-autopilot/0.2 (personal job search; +https://github.com/)"
+UA = "job-autopilot/0.5 (personal job search; +https://github.com/)"
 DESC_LIMIT = 2500
 STOP = {"senior", "sr", "junior", "jr", "lead", "staff", "principal", "head", "of", "and", "the", "a",
         "i", "ii", "iii", "mid", "level", "remote", "&", "-", "/", "for", "in"}
@@ -281,6 +282,60 @@ def detect(url, fetch=True):
                 "next": "No public ATS board: run `jobsearch.py page <url>` and pick job links, or use the browser."}
     return {"ats": "other", "token": ""}
 
+# ---------------------------------------------------------------- from any link to the application form
+
+# Hiring systems with no public board API: the helper window still applies on them.
+SYSTEMS = DETECT + [
+    ("icims", r"([A-Za-z0-9_-]+)\.icims\.com"), ("taleo", r"([A-Za-z0-9_-]+)\.taleo\.net"),
+    ("successfactors", r"([A-Za-z0-9_-]+)\.(?:successfactors|sapsf)\.(?:com|eu)"),
+    ("oracle", r"([A-Za-z0-9_-]+)\.fa\.[a-z0-9.-]*oraclecloud\.com"), ("jobvite", r"jobs\.jobvite\.com/(?:careers/)?([A-Za-z0-9_-]+)"),
+    ("bamboohr", r"([A-Za-z0-9_-]+)\.bamboohr\.com"), ("teamtailor", r"([A-Za-z0-9_-]+)\.teamtailor\.com"),
+]
+ACCOUNT_FIRST = {"workday", "icims", "taleo", "successfactors"}
+TRACKING = re.compile(r"^(utm_\w+|gh_src|lever-source.*|lever-origin|trk|trackingid|refid|ref|src|source|sourceid|fbclid|gclid|mc_[ce]id)$", re.I)
+WRAPPERS = re.compile(r"(^|\.)(linkedin\.com|google\.[a-z.]+|l\.facebook\.com|lnkd\.in|safelinks\.protection\.outlook\.com)$", re.I)
+
+
+def unwrap(url):
+    """LinkedIn (and others) wrap the company link: linkedin.com/safety/go?url=<the real one>. Return the real one."""
+    for _ in range(4):
+        p = urllib.parse.urlsplit(url)
+        if not WRAPPERS.search(p.hostname or ""):
+            break
+        q = urllib.parse.parse_qs(p.query)
+        inner = next((q[k][0] for k in ("url", "redirect", "session_redirect", "u", "q", "dest") if q.get(k, [""])[0].startswith("http")), None)
+        if not inner:
+            break
+        url = inner
+    return url
+
+
+def strip_tracking(url):
+    p = urllib.parse.urlsplit(url)
+    q = [(k, v) for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=True) if not TRACKING.match(k)]
+    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q), p.fragment))
+
+
+def apply_target(url):
+    """{url, ats, form_url, account_first}: the posting without wrappers, and its form where the address is known."""
+    url = strip_tracking(unwrap(url.strip()))
+    ats = next((a for a, pat in SYSTEMS if re.search(pat, url, re.I)), "company-site")
+    p = urllib.parse.urlsplit(url)
+    base, path, form = f"{p.scheme}://{p.netloc}", p.path.rstrip("/"), None
+    if ats == "lever" and re.search(r"/[0-9a-f-]{36}$", path):
+        form = f"{base}{path}/apply"
+    elif ats == "ashby" and re.search(r"/[0-9a-f-]{36}$", path):
+        form = f"{base}{path}/application"
+    elif ats == "workable" and re.search(r"/j/[A-Za-z0-9]+$", path):
+        form = f"{base}{path}/apply/"
+    elif ats == "recruitee" and re.search(r"/o/[^/]+$", path):
+        form = f"{base}{path}/c/new"
+    elif ats == "breezy" and re.search(r"/p/[^/]+$", path):
+        form = f"{base}{path}/apply"
+    elif ats == "workday" and re.search(r"/job/.+", path) and "/apply" not in path:
+        form = f"{base}{path}/apply/applyManually"
+    return {"url": url, "ats": ats, "form_url": form, "account_first": ats in ACCOUNT_FIRST}
+
 # ---------------------------------------------------------------- page reader
 
 CHALLENGE = re.compile(
@@ -410,14 +465,14 @@ def linkedin_urls(home, easy_only=False, days=7, focus=None):
     """LinkedIn job-search URLs built from Preferences, to open in the person's logged-in browser."""
     from urllib.parse import urlencode
     _, prefs, *_ = load_context(home)
-    titles = split(prefs.get("Target roles")) or split(prefs.get("Title must include any"))
+    titles = (split(prefs.get("Target roles")) or split(prefs.get("Title must include any")))[:4] + adjacent_roles(prefs)[:3]
     if focus:
         titles = [focus]
     locs = split(prefs.get("Locations")) or [""]
     modes = [LI_MODE[m.lower()] for m in split(prefs.get("Work mode")) if m.lower() in LI_MODE]
     levels = sorted({LI_LEVEL[w] for w in words(prefs.get("Seniority", "")) if w in LI_LEVEL})
     urls = []
-    for t in titles[:4]:
+    for t in titles:
         for loc in locs[:3]:
             q = {"keywords": t, "sortBy": "DD", "f_TPR": f"r{int(days) * 86400}"}
             if loc and loc.lower() != "remote":
@@ -590,15 +645,46 @@ def has_word(text, w):
     return re.search(rf"(?<![a-z0-9]){re.escape(w.lower().strip())}", str(text).lower()) is not None
 
 
+def is_on(prefs, field, default=True):
+    v = str(prefs.get(field) or "").strip().lower()
+    return default if not v else v not in ("no", "n", "off", "false", "0")
+
+
+def adjacent_roles(prefs):
+    """The person's own list, or the built-in neighbours of their target roles until setup has asked."""
+    if not is_on(prefs, "Include adjacent roles"):
+        return []
+    own = split(prefs.get("Adjacent roles"))
+    return own or [a["role"] for a in ADJ.suggest(split(prefs.get("Target roles")), 6)]
+
+
+def is_role(title, role):
+    """The title is this role: all its words are there, whatever the level or extras around it."""
+    need = words(role) - STOP
+    return bool(need) and all(has_word(title, w) for w in need)
+
+
+def fit_of(title, r):
+    """Primary = a role they asked for, Adjacent = a neighbouring role, None = neither."""
+    if any(is_role(title, x) for x in r["roles"]):
+        return "Primary"
+    if any(is_role(title, x) for x in r["adjacent"]):
+        return "Adjacent"
+    if any(has_word(title, w) for w in r["include"]) or not r["include"]:
+        return "Primary" if r["include_set"] or not r["roles"] else "Adjacent"
+    return None
+
+
 def rules_from(prefs):
     roles = split(prefs.get("Target roles"))
     include = split(prefs.get("Title must include any"))
+    include_set = bool(include)
     if not include:
         include = sorted({w for r in roles for w in words(r) if w not in STOP})
     days = int(re.sub(r"\D", "", str(prefs.get("Posted within days") or "")) or 30)
     m = re.search(r"\d[\d,.]*", str(prefs.get("Minimum salary") or ""))
     return {
-        "roles": roles, "include": include, "exclude": split(prefs.get("Title exclude")),
+        "roles": roles, "adjacent": adjacent_roles(prefs), "include": include, "include_set": include_set, "exclude": split(prefs.get("Title exclude")),
         "companies_out": [c.lower() for c in split(prefs.get("Exclude companies"))],
         "must": split(prefs.get("Must have keywords")), "nice": split(prefs.get("Nice to have keywords")),
         "deal": split(prefs.get("Deal-breakers")), "modes": [m_.lower() for m_ in split(prefs.get("Work mode"))],
@@ -619,8 +705,9 @@ def check(j, r):
     title = j["role"]
     if not title:
         return "no title"
-    if r["include"] and not any(has_word(title, w) for w in r["include"]):
-        return "title: no target word"
+    j["fit"] = fit_of(title, r)
+    if not j["fit"]:
+        return "title: no target or adjacent role"
     for w in r["exclude"]:
         if has_word(title, w):
             return f"title: excluded '{w}'"
@@ -660,7 +747,7 @@ def prescore(j, r):
         s += 40
     elif r["roles"]:
         best = max(len(words(role) & words(title)) / max(1, len(words(role) - STOP)) for role in r["roles"])
-        s += int(25 * min(1, best))
+        s += max(int(25 * min(1, best)), 30 if any(is_role(title, a) for a in r["adjacent"]) else 0)
     if r["must"]:
         s += int(30 * sum(has_word(text, k) for k in r["must"]) / len(r["must"]))
     else:
@@ -699,7 +786,7 @@ def site_jobs(company, url, r, per_company=8):
     outl = []
     for link in page.get("job_links", []):
         title = link.get("text", "")
-        if len(title) < 4 or not any(has_word(title, w) for w in r["include"]):
+        if len(title) < 4 or not fit_of(title, r):
             continue
         if any(has_word(title, w) for w in r["exclude"]):
             continue
@@ -781,6 +868,8 @@ def run(home, sources, limit, focus):
     if focus:
         r["roles"] = [focus] + r["roles"]
     terms = r["roles"] or r["include"]
+    if r["adjacent"] and not focus:  # sources search only the first few terms: make sure neighbours get a turn
+        terms = terms[:2] + r["adjacent"][:2] + terms[2:] + r["adjacent"][2:]
     cache = Path(T.paths(home)["cache"]) / "http"
     sources = sources or [s.strip() for s in split(prefs.get("Search sources"))] or ["companies", "sites", "feeds"]
     if "companies" in sources and "sites" not in sources and not split(prefs.get("Search sources")):
@@ -845,6 +934,11 @@ def run(home, sources, limit, focus):
         j["prescore"] = prescore(j, r)
         keep.append(j)
     keep.sort(key=lambda x: (x["prescore"], x["posted"] or ""), reverse=True)
+    near = [j for j in keep if j["fit"] == "Adjacent"]
+    if len(keep) > limit and near:  # up to a third of the places go to adjacent roles, best first
+        main = [j for j in keep if j["fit"] != "Adjacent"]
+        n_near = min(len(near), max(limit // 3, limit - len(main)))
+        keep = sorted(main[:limit - n_near] + near[:n_near], key=lambda x: (x["prescore"], x["posted"] or ""), reverse=True)
     keep = keep[:limit]
     discovered = resolve_direct(keep, cache) if keep else []
     known = {str(c.get("Company", "")).lower() for c in companies}
@@ -869,10 +963,10 @@ def run(home, sources, limit, focus):
     cfile.write_text(json.dumps({"rules": r, "candidates": keep}, ensure_ascii=False, indent=1), encoding="utf-8")
     (cdir / "candidates-latest.json").write_text(cfile.read_text(encoding="utf-8"), encoding="utf-8")
     T.out({
-        "found": len(found), "kept": len(keep), "per_source": per_source, "dropped": dropped,
+        "found": len(found), "kept": len(keep), "adjacent_kept": sum(j["fit"] == "Adjacent" for j in keep), "per_source": per_source, "dropped": dropped,
         "errors": errors, "file": str(cfile),
         "discovered_companies": discovered,
-        "candidates": [{k: j.get(k, "") for k in ("n", "prescore", "company", "role", "location", "mode", "posted", "salary", "source", "ats", "link")} for j in keep],
+        "candidates": [{k: j.get(k, "") for k in ("n", "prescore", "fit", "company", "role", "location", "mode", "posted", "salary", "source", "ats", "link")} for j in keep],
         "next": ("Read descriptions with `jobsearch.py show <n...>` (or hand batches to job-scout agents), score, "
                  "then tracker.py job-add the ones that pass. Offer discovered_companies for the Companies sheet."),
     })
@@ -894,7 +988,7 @@ def explain(home, title, company, location, mode):
     r = rules_from(prefs)
     j = job(company, title, "", location, mode)
     reason = check(j, r)
-    T.out({"title": title, "kept": reason is None, "reason": reason, "prescore": prescore(j, r) if not reason else None,
+    T.out({"title": title, "kept": reason is None, "reason": reason, "fit": j.get("fit"), "adjacent_roles": r["adjacent"], "prescore": prescore(j, r) if not reason else None,
            "include_words": r["include"], "exclude_words": r["exclude"], "modes": r["modes"], "locations": r["locations"]})
 
 
@@ -918,6 +1012,8 @@ def main():
     s = sub.add_parser("linkedin", help="LinkedIn search URLs from Preferences, for the person's browser")
     s.add_argument("--easy", action="store_true", help="Easy Apply only"); s.add_argument("--days", type=int, default=7)
     s.add_argument("--focus")
+    s = sub.add_parser("resolve", help="The company's real link and form behind a LinkedIn or tracking link"); s.add_argument("url")
+    s = sub.add_parser("adjacent", help="Roles that overlap with the target roles"); s.add_argument("roles", nargs="*")
     s = sub.add_parser("explain", help="Why a title would be kept or dropped by the filters")
     s.add_argument("title"); s.add_argument("--company", default=""); s.add_argument("--location", default=""); s.add_argument("--mode", default="")
     a = p.parse_args()
@@ -938,6 +1034,13 @@ def main():
         T.out(linkedin_urls(home, a.easy, a.days, a.focus))
     elif a.cmd == "fields":
         T.out(form_fields(a.url))
+    elif a.cmd == "resolve":
+        T.out(apply_target(a.url))
+    elif a.cmd == "adjacent":
+        prefs = load_context(home)[1]
+        roles = a.roles or split(prefs.get("Target roles"))
+        T.out({"target": roles, "in_use": adjacent_roles(prefs), "suggestions": ADJ.suggest(roles, 12),
+               "next": "Keep the ones the person's real work supports, add any the list misses (references/adjacent-roles.md)."})
     elif a.cmd == "explain":
         explain(home, a.title, a.company, a.location, a.mode)
 

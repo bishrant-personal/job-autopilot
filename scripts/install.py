@@ -67,6 +67,10 @@ def main():
             ok, err = pip_install(["openpyxl"])
             (steps if ok else problems).append("Installed the spreadsheet helper." if ok else
                                                f"Could not install the spreadsheet helper: {err.strip()[-200:]}")
+    if not a.check:
+        ok, err = pip_install(["playwright", "keyring"])  # uses the Chrome or Edge already on the computer
+        (steps if ok else problems).append("Installed the helper window for applying on company sites, and the password keeper." if ok else
+                                           f"Could not install the company-site helper: {err.strip()[-160:]}")
     for flag, pkgs, label in ((a.with_jobspy, ["python-jobspy"], "the LinkedIn/Indeed search helper"),
                               (a.with_playwright, ["playwright"], "the page reader")):
         if flag and not a.check:

@@ -27,7 +27,7 @@ Say **"set up Job Autopilot"**. Claude asks:
 - for your resume, 3 to 5 cover letters you wrote, your education papers and any work samples;
 - what jobs you want, where, and what you won't accept;
 - which companies you'd love to work for;
-- which browser it may use, and whether to use LinkedIn.
+- which browser it may use, whether to use LinkedIn, and whether it may make accounts on company job sites for you.
 
 It only asks what your documents didn't already answer.
 
@@ -37,8 +37,8 @@ Just say what you want, in your own words:
 
 | Say | What happens |
 |---|---|
-| "Find me jobs" | It searches, picks the best matches, drafts letters, and opens your tracker so you can approve. |
-| "Apply to the ones I approved" | It applies in your browser, one at a time, and tells you what needs you. |
+| "Find me jobs" | It searches for your role and similar ones, picks the best matches, drafts letters, and opens your tracker so you can approve. Jobs where you miss a requirement are shown separately, so you can decide to try anyway. |
+| "Apply to the ones I approved" | It goes to each company's site, signs in, fills in the form and sends it, one at a time. It tells you what needs you. |
 | "What needs me?" | A short list of questions only you can answer, and anything that got stuck. |
 | "Open my job tracker" | Opens the Excel file. |
 | "Find jobs every weekday at 8am" | Sets up an automatic search (see below). |
@@ -58,8 +58,10 @@ Automatic runs search, shortlist and draft. They only submit applications if you
 
 - Make things up about you. If it doesn't know, it asks.
 - Apply to a job you didn't approve.
-- Type passwords, ID numbers or bank details. You do those.
-- Get past "are you human?" checks. It hands those to you.
+- Pay for anything. If a site asks for money, it stops and tells you.
+- Type ID numbers or bank details. You do those.
+- See your passwords. They stay in your computer's own keychain.
+- Get past "are you human?" checks. It fills in everything first, so all you do is tick the box.
 - Send your information anywhere except the applications you approved.
 
 ## Where your things are

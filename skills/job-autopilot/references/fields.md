@@ -6,7 +6,9 @@ Run this with the browser's JavaScript tool (`javascript_tool` in Chrome, `brows
 
 The extractor lives in `scripts/extract_fields.js` (one source for both paths). Read it once per run and pass its contents to the browser's JavaScript tool (`javascript_tool` in Chrome, `browser_evaluate` in Playwright MCP). For public forms (Greenhouse, Lever, Workable, Recruitee, Breezy, Personio) `jobsearch.py fields <url>` runs the same extractor headless, with no browser needed, and is what parallel agents use.
 
-It returns `{url, step, fields:[{label, type, required, options, filled, selector}], frames}`.
+`sitebrowser.py open` and `state` run it for you on company sites.
+
+It returns `{url, step, fields:[{ref, label, type, required, options, value, filled, selector}], frames}`.
 
 - `fields` empty or only a search box, and `frames` not empty: the form lives in an iframe. Open that URL directly in the same tab and run the script again. (A frame next to a full field list is usually a captcha widget; ignore it.)
 - A required question that points elsewhere ("complete this other form first", an external assessment link) is an extra field with `Needs you`.
@@ -48,7 +50,7 @@ One `field-add` call per job with all its extras:
 - **Greenhouse** (`boards.greenhouse.io`, `job-boards.greenhouse.io`): single page, resume upload + text fields; custom questions at the bottom; often embedded via iframe.
 - **Lever** (`jobs.lever.co`): single page, "Additional information" textarea is optional; custom cards below.
 - **Ashby** (`jobs.ashbyhq.com`): single page, React inputs: type with real keystrokes, not by setting `.value`.
-- **Workday** (`*.myworkdayjobs.com`): needs an account per company; multi-step; resume parsing autofills, then check every step. Account creation is a person step (hard rule 3).
+- **Workday** (`*.myworkdayjobs.com`): needs an account per company (`sitebrowser.py signup`); multi-step; resume parsing autofills, then check every step. It often shows a human check first.
 - **LinkedIn Easy Apply**: multi-step modal; saved answers from the person's LinkedIn appear prefilled, check them against the tracker.
 - **SmartRecruiters, iCIMS, Jobvite, BambooHR**: multi-step; same loop per step.
 

@@ -89,7 +89,8 @@ def prompt_for(spec):
                 "letters/<ID>-followup.md and add a note on the job. Never send anything. " + common)
     return (f"Use the job-autopilot skill and do what /job-autopilot:apply does for APPROVED jobs only, in auto mode, at "
             f"most {spec.get('max_apply', 5)} submits this run and never above the daily cap.{focus} If the browser is "
-            "not connected or a site needs a login, record an Issue and stop that job; never retry around a check. "
+            "not connected, or a site needs a captcha, a code, a payment or a sign-in that is not saved, record an Issue and stop that job; never retry around a check. "
+            "Company sites go through sitebrowser.py (references/company-sites.md); create an account only if Preferences allow it. "
             + common)
 
 

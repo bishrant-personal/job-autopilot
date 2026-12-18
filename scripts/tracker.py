@@ -31,7 +31,7 @@ except ImportError:
     print(json.dumps({"error": "openpyxl is missing. Run: python -m pip install openpyxl"}))
     sys.exit(2)
 
-SCHEMA = 4
+SCHEMA = 5
 POINTER = Path.home() / ".job-autopilot.json"
 MAX_ROWS = 5000          # styling and validation reach this far
 MAX_ROW_HEIGHT = 150     # points; taller text scrolls inside the cell
@@ -44,24 +44,26 @@ FIELD_STATES = ["Drafted - check", "Needs you", "Confirmed", "Submitted"]
 FIELD_TIMING = ["Before applying", "After applying"]
 FIELD_SOURCES = ["Profile", "Answer bank", "Story", "Drafted", "You"]
 ISSUE_STAGES = ["Search", "Pre-scan", "Apply", "Submit", "Tracker", "Browser", "Writing"]
-ISSUE_TYPES = ["login-wall", "captcha", "account-required", "assessment", "upload-failed",
+ISSUE_TYPES = ["login-wall", "captcha", "account-required", "email-code", "payment", "assessment", "upload-failed",
                "field-not-registering", "required-unknown", "iframe-form", "multi-step-stuck",
                "page-error", "bot-check", "posting-closed", "duplicate", "rate-limited", "submit-unconfirmed",
                "browser-disconnected", "tracker-locked", "search-source-failed", "fact-check", "other"]
 ISSUE_STATES = ["Open", "Fixed", "Won't fix"]
 ATS_LIST = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "recruitee", "workday",
-            "breezy", "personio", "company-site", "linkedin", "indeed", "other"]
+            "breezy", "personio", "icims", "taleo", "successfactors", "oracle", "jobvite", "bamboohr",
+            "teamtailor", "company-site", "linkedin", "indeed", "other"]
 YES_NO = ["Yes", "No"]
+FITS = ["Primary", "Adjacent", "Stretch"]
 
 # ---------------------------------------------------------------- schema
 # (column, width, wrap)
 
 SHEETS = {
     "Dashboard": None,  # free layout, built separately
-    "Jobs": [("ID", 11, 0), ("Approve", 12, 0), ("Status", 14, 0), ("Match", 10, 0),
+    "Jobs": [("ID", 11, 0), ("Approve", 12, 0), ("Status", 14, 0), ("Match", 10, 0), ("Fit", 11, 0),
              ("Company", 22, 1), ("Role", 30, 1), ("Location", 18, 1), ("Mode", 10, 0),
              ("Salary", 16, 1), ("Posted", 12, 0), ("Source", 12, 0), ("ATS", 13, 0),
-             ("Link", 36, 0), ("Why it fits", 50, 1), ("Open fields", 14, 0),
+             ("Link", 36, 0), ("Why it fits", 50, 1), ("Gaps", 40, 1), ("Open fields", 14, 0),
              ("Cover letter", 26, 0), ("Found", 12, 0), ("Applied", 12, 0), ("Notes", 40, 1)],
     "Extra Fields": [("Job ID", 11, 0), ("Company", 20, 1), ("Question", 46, 1), ("Type", 12, 0),
                      ("Required", 12, 0), ("Options", 28, 1), ("Answer", 60, 1), ("Source", 13, 0),
@@ -130,6 +132,8 @@ PROFILE_SEED = [
 ]
 PREF_SEED = [
     ("Target", "Target roles", "", "Job titles, comma separated, e.g. Product Designer, UX Designer"),
+    ("Target", "Include adjacent roles", "yes", "yes = also search roles with similar work and requirements; no = only the target roles"),
+    ("Target", "Adjacent roles", "", "e.g. for a Graphic Designer: Brand Designer, Visual Designer, Marketing Designer. Blank = picked from the target roles"),
     ("Target", "Title must include any", "", "Words a title needs at least one of, e.g. designer, ux, product"),
     ("Target", "Title exclude", "intern, junior", "Words that drop a title, e.g. intern, sales"),
     ("Target", "Seniority", "", "e.g. mid, senior, lead"),
@@ -152,12 +156,17 @@ PREF_SEED = [
     ("Sources", "Posted within days", "14", ""),
     ("Run", "Shortlist size", "10", "Jobs per hunt"),
     ("Run", "Minimum match", "70", "0-100; lower scores are not shortlisted"),
+    ("Run", "Stretch jobs shown", "5", "Jobs per hunt where you miss some requirements, shown with what is missing so you can decide; 0 = none"),
+    ("Run", "Stretch minimum match", "45", "0-100; stretch jobs score between this and Minimum match"),
     ("Run", "Daily apply cap", "15", "Hard limit per day"),
     ("Run", "LinkedIn Easy Apply cap", "10", "Easy Apply submits per day (LinkedIn restricts automation; keep it low)"),
     ("Run", "Use LinkedIn", "", "yes = search and Easy Apply in the person's own logged-in browser; no = skip LinkedIn"),
     ("Run", "Apply mode", "auto", "auto = submit approved jobs; review = stop before each submit"),
     ("Run", "Cover letters", "when asked", "when asked = only if the form takes one; always = draft for every job"),
     ("Run", "Browser", "chrome", "chrome / desktop / edge / firefox"),
+    ("Run", "Company sites", "helper", "helper = apply in a separate helper window that remembers sign-ins; browser = apply in the browser above"),
+    ("Run", "Create accounts", "", "yes = make accounts on company job sites when one is needed, and accept those sites' account terms; no = ask each time"),
+    ("Run", "Email codes", "ask", "ask = you paste the code a job site emails you; read = Claude reads it in your open mail tab"),
     ("Run", "Voluntary questions", "decline", "decline = 'prefer not to say'; profile = use Profile values"),
 ]
 BANK_SEED = [
@@ -444,6 +453,7 @@ def validations(ws):
     if n == "Jobs":
         add_list(ws, "Approve", YES_NO)
         add_list(ws, "Status", STATUSES)
+        add_list(ws, "Fit", FITS)
         add_list(ws, "ATS", ATS_LIST)
         add_list(ws, "Mode", ["remote", "hybrid", "onsite"])
     elif n == "Extra Fields":
@@ -556,7 +566,9 @@ def dashboard_todo(wb):
             items.append(("Check if it went through", d.get("ID"), d.get("Company"), d.get("Link", "")))
     for d in rows(wb["Jobs"]):
         if d.get("Status") == "Shortlisted" and not d.get("Approve"):
-            items.append(("Approve or skip", d.get("ID"), d.get("Company"), d.get("Role", "")))
+            stretch = d.get("Fit") == "Stretch"
+            items.append(("Stretch: try it?" if stretch else "Approve or skip", d.get("ID"), d.get("Company"),
+                          f"{d.get('Role', '')}. Missing: {d.get('Gaps')}" if stretch and d.get("Gaps") else d.get("Role", "")))
     if not items:
         items = [("Nothing waiting on you", "", "", "")]
     for i, (what, job, company, detail) in enumerate(items[:50]):
@@ -1135,7 +1147,7 @@ def cmd_gaps(home):
 def cmd_jobs(home, status=None, approved=False, full=False):
     wb, _ = load(home)
     want = {s.strip().lower() for s in status.split(",")} if status else None
-    keep = ("ID", "Approve", "Status", "Company", "Role", "Match", "Link", "ATS", "Open fields", "Cover letter")
+    keep = ("ID", "Approve", "Status", "Company", "Role", "Match", "Fit", "Gaps", "Link", "ATS", "Open fields", "Cover letter")
     result = []
     for j in rows(wb["Jobs"]):
         if want and str(j.get("Status", "")).lower() not in want:
@@ -1202,7 +1214,12 @@ def cmd_doctor(home):
         add("ok", "Playwright installed (JavaScript pages can be read without the browser)")
     except Exception:
         add("info", "Playwright not installed: JavaScript-only pages are read in your browser instead",
-            "Optional: python -m pip install playwright && python -m playwright install chromium")
+            "Needed to apply on company sites in the helper window: python -m pip install playwright && python -m playwright install chromium")
+    try:
+        import keyring  # noqa: F401
+        add("ok", "Password keeper installed (sign-ins on company sites)")
+    except Exception:
+        add("info", "Password keeper not installed: you sign in on company sites yourself", "python -m pip install --user keyring")
     file = home / "tracker.xlsx"
     if not file.exists():
         add("fail", f"No tracker at {file}", "Run /job-autopilot:setup")

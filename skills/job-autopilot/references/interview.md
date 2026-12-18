@@ -12,6 +12,7 @@ Goal: fill the tracker with everything an application can ask for, in as few que
    - work authorisation, visa sponsorship, notice period, earliest start, relocation;
    - 10-30 companies they would love to work at;
    - which browser to use, and whether to use LinkedIn (their own logged-in browser, low volume);
+   - whether I may create accounts on company job sites for them when one is needed, and accept those sites' account terms;
    - how hands-on they want to be: review every application, or apply on approval;
    - anything about their situation that should shape the search (career change, gap, returning, a deadline).
 4. Ask which browser to give control to (AskUserQuestion): Chrome (Claude in Chrome extension), Claude desktop browser, Edge, Firefox. Save it with `kv Preferences --json '{"Browser":"chrome"}'` and follow `browser.md` to check it connects. Do the check now, not mid-application.
@@ -48,6 +49,8 @@ Run `gaps`. Ask the missing items in small groups (3 to 5 per message), plain wo
 
 - **Stories:** build 5-10 STAR+R stories with the person (`application-writing/references/stories-and-bullets.md` has the interview prompts). One `add Stories` call. These feed every letter and "describe a time" answer.
 - **Target companies:** ask for 10-30 companies they would love to work at (and "companies like X"). Find each careers URL, `jobsearch.py detect <urls>`, then one `add Companies` call with `Company`, `Careers URL`, `ATS`, `Board token`, `Priority`. These are searched by API, no browser needed.
+- **Adjacent roles:** build the list with `adjacent-roles.md` and save it. Mention that jobs where they miss some requirements are shown separately.
+- **Sign-ins:** save `Create accounts` (yes / no). For sites where they already have an account: `accounts.py add <site>` opens a small window for the password. Never ask for a password in chat.
 - **Search filters:** fill `Title must include any`, `Title exclude`, `Must have keywords`, `Deal-breakers`, `Remote regions accepted` in Preferences. Check with `jobsearch.py explain "<a title they want>"` and `explain "<a title they do not want>"` that the filters behave.
 
 ## 4. Answer Bank
@@ -64,4 +67,4 @@ Confirm with one AskUserQuestion block: shortlist size (default 10), minimum mat
 
 ## 7. Finish
 
-Run `tracker.py doctor`, fix what it flags, then `open --sheet Dashboard` so they see their data, and say in two lines what is filled and what is still blank. Offer `/job-autopilot:hunt` next. Optional, for LinkedIn/Indeed without the browser: `python -m pip install -U python-jobspy` (ask first).
+Run `tracker.py doctor`, fix what it flags, then `open --sheet Dashboard` so they see their data, and say in two lines what is filled and what is still blank. Offer `/job-autopilot:hunt` next. For applying on company sites: `python -m pip install --user playwright keyring` (it uses their Chrome or Edge). Optional, for LinkedIn/Indeed without the browser: `python -m pip install -U python-jobspy` (ask first).
