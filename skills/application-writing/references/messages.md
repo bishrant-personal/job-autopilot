@@ -22,6 +22,7 @@ Best first: someone they already know there (ask them), the hiring manager or re
 - Nothing about how long they have been looking. No flattery, no CV in the message.
 - "Your post on two-colour printing says..." is fine. "I loved your post" only if the person read it: give them the link first.
 - No mention of where the name was found. Nothing personal about the reader.
+- They sent the follow-up: `tracker.py log --job <ID> --action followup-sent`, so it is never sent twice.
 - After one follow-up, stop. `stop_waiting` in `tracker.py quiet` (45 days): say kindly that it is most likely a no, and move on.
 
 Check: `writecheck.py <file> --kind message`, `checks.py facts <file> --job <ID>`, `checks.py privacy <file>`. Save as `letters/<ID>-message.md`, `-followup.md` or `-thanks.md`, show it ready to copy with the link to the person's profile or the address in the posting. After they say it went, add a job note with the date.

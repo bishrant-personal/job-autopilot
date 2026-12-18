@@ -87,8 +87,9 @@ $S posting <JOB-ID> [--text @file]        # the saved posting; fetches it, or st
 $S linkedin [--easy] [--days 3]           # LinkedIn search URLs for the person's browser (references/linkedin.md)
 
 K="python ${CLAUDE_PLUGIN_ROOT}/scripts/company.py"       # the company's values, culture and tone (references/company-research.md)
-$K need <JOB-ID...> | read <JOB-ID> [--site <url>] [--also <url...>] | save <JOB-ID> --json @f | show <JOB-ID>
+$K need <JOB-ID...> | read <JOB-ID> [--site <url>] [--also <url...>] | places <JOB-ID> | save <JOB-ID> --json @f | show <JOB-ID>
 python ${CLAUDE_PLUGIN_ROOT}/scripts/postcheck.py <JOB-ID...>   # real and still open? closed | scam? | late | check | ok, with reasons; needed within a day before submit
+python ${CLAUDE_PLUGIN_ROOT}/scripts/growth.py replies    # "what is working?": answers by role, source, match, with or without a letter
 $T quiet                                  # applications with no answer: follow up once, or stop waiting
 
 python ${CLAUDE_PLUGIN_ROOT}/scripts/growth.py due|report|done   # patterns across applications (references/growth-review.md)

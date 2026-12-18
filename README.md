@@ -74,7 +74,9 @@ Before a letter is written, a `company-scout` reads what the company publishes: 
 
 The letter uses one or two of those notes, where they meet something you have really done, and leans towards the company's tone without losing your voice. It won't say "I share your values". The checks flag that, along with company sentences pasted back, naming someone who was only looked up, and "I read your post" when you haven't.
 
-Only public, work-related pages are read. Robots.txt is respected, LinkedIn profiles are not read by script, and nothing about you is sent.
+When a site says little or refuses programs, it looks elsewhere: what the company repeats in all its job ads, its site map and feed, its teams' blogs, Wikipedia, GitHub, podcasts with its people, posts many people shared, and recent news. A page that refuses is never forced. It can be opened in your own browser instead, if you are there.
+
+Only public, work-related pages are read. Pages follow robots.txt, and places with a public API (Wikipedia, GitHub, Apple podcasts) are asked through it. LinkedIn profiles are not read by script, and nothing about you is sent.
 
 `python tests/test_company.py` checks this and the job check against a fake company site.
 
@@ -141,7 +143,9 @@ Every draft goes through three checks before you see it:
 
 After every 5 applications (change it in Preferences), `growth.py` counts what those postings asked for and compares it with your data, your CV and your portfolio. You get at most 5 points, quickest wins first, each with its reason ("5 of 8 ask for it"). They are saved in the Improve sheet, and the next review starts with what moved.
 
-`python tests/test_growth.py` checks the counting and the fact check.
+Ask "what is working?" to see which kinds of jobs, sources and letters get answers (`growth.py replies`). Under 20 applications it says the numbers are too small.
+
+`python tests/test_growth.py` checks the counting and the fact check. `python tests/test_tracker.py` checks that the tracker never loses what you entered and that the search keeps the right jobs.
 
 ## Parallel agents
 

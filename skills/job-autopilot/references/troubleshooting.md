@@ -25,6 +25,7 @@ Tell the person at the end of the run, grouped: "3 need you: ..." with the next 
 | rate-limited | HTTP 429 from a feed, Workday or JobSpy | Stop that source for this run. Do not loop. Cached results are reused for 6-24h | Issue, Owner Claude, Retry Yes |
 | (none) | Zero candidates | Run `jobsearch.py explain "<a title they want>"` to see which filter drops it; then loosen `Title must include any`, `Posted within days`, `Locations` with the person | Ask the person |
 | (none) | Too many weak candidates | Tighten `Title exclude`, add `Must have keywords`, raise `Minimum match` | Ask the person |
+| (none) | A warning says changes "could not be written" | They were made while Excel had the file open, and the row is gone now. They are kept in `not-written.jsonl`: tell the person which, and enter them again if still wanted | No issue |
 | bot-check | `jobsearch.py page` or the browser shows a challenge page (Cloudflare, "verify you are human", press-and-hold) | Never work around it. Open the page in the person's own browser; they pass the check themselves, then continue | Needs you, Owner You |
 | (none) | `page` says robots.txt disallows it | Read it in the person's browser instead (a person browsing is fine; the script is not) | No issue |
 | (none) | `page` returns very little text and no Playwright | Page needs JavaScript: read it in the browser, or install Playwright (`doctor` shows how) | No issue |

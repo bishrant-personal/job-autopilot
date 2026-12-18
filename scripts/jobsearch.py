@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adjacent as ADJ  # noqa: E402
 import tracker as T  # noqa: E402
 
-UA = "job-autopilot/0.7 (personal job search; +https://github.com/)"
+UA = "job-autopilot/0.8 (personal job search; +https://github.com/)"
 DESC_LIMIT = 8000  # requirements often sit near the end of a posting
 STOP = {"senior", "sr", "junior", "jr", "lead", "staff", "principal", "head", "of", "and", "the", "a",
         "i", "ii", "iii", "mid", "level", "remote", "&", "-", "/", "for", "in"}
@@ -57,11 +57,18 @@ def http_json(url, body=None, ttl_hours=6, cache_dir=None, headers=None):
     return data
 
 
+PAGE_LIMIT = 4_000_000  # bytes of one page; more is never text
+
+
 def http_page(url):
     """(text, the address it ended on after redirects)"""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode("utf-8", "replace"), r.geturl()
+    end, parts, size = time.time() + 45, [], 0
+    with urllib.request.urlopen(req, timeout=20) as r:
+        while size < PAGE_LIMIT and time.time() < end and (part := r.read(65536)):
+            parts.append(part)
+            size += len(part)
+        return b"".join(parts).decode("utf-8", "replace"), r.geturl()
 
 
 def http_text(url):
@@ -233,13 +240,14 @@ def ats_breezy(slug, company, cache):
 
 
 def ats_personio(slug, company, cache):
-    cfile = Path(cache) / f"personio-{slug}.xml"
-    if cfile.exists() and time.time() - cfile.stat().st_mtime < 6 * 3600:
+    cfile = Path(cache) / f"personio-{slug}.xml" if cache else None
+    if cfile and cfile.exists() and time.time() - cfile.stat().st_mtime < 6 * 3600:
         x = cfile.read_text(encoding="utf-8")
     else:
         x = http_text(f"https://{slug}.jobs.personio.de/xml")
-        cfile.parent.mkdir(parents=True, exist_ok=True)
-        cfile.write_text(x, encoding="utf-8")
+        if cfile:
+            cfile.parent.mkdir(parents=True, exist_ok=True)
+            cfile.write_text(x, encoding="utf-8")
     tag = lambda block, t: html.unescape((re.search(rf"<{t}>(.*?)</{t}>", block, re.S) or [None, ""])[1].strip())  # noqa: E731
     outl = []
     for b in re.findall(r"<position>(.*?)</position>", x, re.S):
@@ -257,16 +265,17 @@ ATS_FETCH = {"greenhouse": ats_greenhouse, "lever": ats_lever, "ashby": ats_ashb
 
 BOARD_LIMIT = {"smartrecruiters": 100}  # only the first page is read: a job missing from a full page may still be open
 
+# Names are bounded: an unbounded one takes minutes on a page with a long encoded image in it.
 DETECT = [
     ("greenhouse", r"greenhouse\.io/(?:embed/job_board(?:/js)?\?for=|v1/boards/)?([A-Za-z0-9_-]+)"),
     ("lever", r"jobs(?:\.eu)?\.lever\.co/([A-Za-z0-9_.-]+)"),
     ("ashby", r"jobs\.ashbyhq\.com/([A-Za-z0-9_.%-]+)"),
     ("workable", r"apply\.workable\.com/(?!api|j/)([A-Za-z0-9_-]+)"),
-    ("recruitee", r"([A-Za-z0-9_-]+)\.recruitee\.com"),
+    ("recruitee", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.recruitee\.com"),
     ("smartrecruiters", r"(?:careers|jobs)\.smartrecruiters\.com/([A-Za-z0-9_-]+)"),
-    ("workday", r"(([A-Za-z0-9_-]+)\.wd\d+\.myworkdayjobs\.com)/(?:[a-z]{2}-[A-Z]{2}/)?([A-Za-z0-9_-]+)"),
-    ("breezy", r"([A-Za-z0-9_-]+)\.breezy\.hr"),
-    ("personio", r"([A-Za-z0-9_-]+)\.jobs\.personio\.(?:de|com)"),
+    ("workday", r"((?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.wd\d+\.myworkdayjobs\.com)/(?:[a-z]{2}-[A-Z]{2}/)?([A-Za-z0-9_-]+)"),
+    ("breezy", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.breezy\.hr"),
+    ("personio", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.jobs\.personio\.(?:de|com)"),
 ]
 
 
@@ -293,10 +302,10 @@ def detect(url, fetch=True):
 
 # Hiring systems with no public board API: the helper window still applies on them.
 SYSTEMS = DETECT + [
-    ("icims", r"([A-Za-z0-9_-]+)\.icims\.com"), ("taleo", r"([A-Za-z0-9_-]+)\.taleo\.net"),
-    ("successfactors", r"([A-Za-z0-9_-]+)\.(?:successfactors|sapsf)\.(?:com|eu)"),
-    ("oracle", r"([A-Za-z0-9_-]+)\.fa\.[a-z0-9.-]*oraclecloud\.com"), ("jobvite", r"jobs\.jobvite\.com/(?:careers/)?([A-Za-z0-9_-]+)"),
-    ("bamboohr", r"([A-Za-z0-9_-]+)\.bamboohr\.com"), ("teamtailor", r"([A-Za-z0-9_-]+)\.teamtailor\.com"),
+    ("icims", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.icims\.com"), ("taleo", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.taleo\.net"),
+    ("successfactors", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.(?:successfactors|sapsf)\.(?:com|eu)"),
+    ("oracle", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.fa\.[a-z0-9.-]*oraclecloud\.com"), ("jobvite", r"jobs\.jobvite\.com/(?:careers/)?([A-Za-z0-9_-]+)"),
+    ("bamboohr", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.bamboohr\.com"), ("teamtailor", r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,80})\.teamtailor\.com"),
 ]
 ACCOUNT_FIRST = {"workday", "icims", "taleo", "successfactors"}
 TRACKING = re.compile(r"^(utm_\w+|gh_src|lever-source.*|lever-origin|trk|trackingid|refid|ref|src|source|sourceid|fbclid|gclid|mc_[ce]id)$", re.I)
@@ -351,6 +360,13 @@ CHALLENGE = re.compile(
     r"access to this page has been denied|request blocked|enable javascript and cookies to continue", re.I)
 
 
+def job_ids(url):
+    """What identifies one posting in its address: long numbers, uuids, and the last part of the path."""
+    p = urllib.parse.urlsplit(url or "")
+    parts = [x for x in p.path.lower().split("/") if x and x not in ("apply", "application", "applymanually", "new", "c")]
+    return set(re.findall(r"[0-9a-f]{8}-[0-9a-f-]{27}|\d{5,}", f"{p.path} {p.query}".lower())) | set(parts[-1:])
+
+
 def is_challenge(raw, text=None):
     """A bot-check page, not a normal page that merely embeds a captcha widget in its form."""
     if not raw or not CHALLENGE.search(raw[:40000]):
@@ -386,7 +402,17 @@ def robots_allows(url):
         except Exception:
             rp.allow_all = True  # no robots.txt or unreachable: allowed
         ROBOTS[site] = rp
-    return ROBOTS[site].can_fetch(UA, url)
+    rp = ROBOTS[site]
+    if rp.disallow_all or rp.allow_all:
+        return rp.allow_all
+    rules = next((e for e in rp.entries if e.applies_to(UA)), rp.default_entry)
+    path = urllib.parse.unquote(parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    best = (-1, True)
+    for line in rules.rulelines if rules else []:  # the longest rule that fits decides; * and $ mean what they do for search engines
+        rule = urllib.parse.unquote(line.path)
+        if re.match(re.escape(rule).replace(r"\*", ".*").replace(r"\$", "$"), path):
+            best = max(best, (len(rule), line.allowance))
+    return best[1]
 
 
 def readable(html_text):
@@ -469,6 +495,8 @@ def fetch_page(url, render="auto", chars=6000, wait_ms=2500, keep_raw=False):
                     text = readable(f"<body>{html.escape(page.inner_text('body'))}</body>")
                     browser.close()
                 res["via"] = "playwright"
+                if text and (status or 200) < 400:
+                    res.pop("error", None)  # the plain request failed (a half-set-up certificate, say), the browser didn't
                 if is_challenge(raw, text):
                     return {**res, "blocked": "bot protection / challenge page",
                             "next": "Do not try to get past it. Open the page in the person's own browser."}
@@ -666,6 +694,53 @@ def has_word(text, w):
     return re.search(rf"(?<![a-z0-9]){re.escape(w.lower().strip())}", str(text).lower()) is not None
 
 
+def excluded_word(text, w):
+    """Like has_word, but 'intern' is in 'Internship' and not in 'International' or 'Internal'."""
+    if w.lower().strip() in ("intern", "interns"):
+        return re.search(r"(?<![a-z0-9])intern(?:s|ships?)?(?![a-z0-9])", str(text).lower()) is not None
+    return has_word(text, w)
+
+
+EU = ("austria belgium bulgaria croatia cyprus czechia czech france germany deutschland greece hungary ireland italy latvia lithuania luxembourg malta netherlands poland "
+      "portugal romania slovakia slovenia spain sweden denmark finland estonia berlin munich hamburg paris amsterdam madrid barcelona lisbon dublin stockholm copenhagen "
+      "helsinki vienna prague warsaw brussels milan rome athens budapest").split()
+UK = ["uk", "united kingdom", "great britain", "gb", "england", "scotland", "wales", "northern ireland", "london", "manchester", "edinburgh", "bristol", "birmingham", "leeds", "glasgow"]
+EUROPE = EU + UK + ["norway", "switzerland", "iceland", "ukraine", "serbia", "oslo", "zurich", "cet", "cest"]
+US = ["us", "usa", "u.s", "united states", "new york", "san francisco", "los angeles", "chicago", "boston", "seattle", "austin"]
+LATAM = ["latin america", "south america", "central america", "brazil", "mexico", "argentina", "colombia", "chile", "peru", "uruguay", "costa rica"]
+ASIA = ["nepal", "india", "singapore", "japan", "korea", "philippines", "indonesia", "malaysia", "vietnam", "thailand", "sri lanka", "bangladesh", "pakistan", "hong kong", "taiwan", "china"]
+# region: (places inside it, wider names that include it)
+REGIONS = {
+    "europe": (EUROPE + ["eu", "european", "european union"], ["emea"]), "eu": (EU + ["european union", "cet", "cest"], ["europe", "european", "emea"]),
+    "emea": (EUROPE + ["eu", "europe", "european", "israel", "uae", "dubai", "saudi", "egypt", "south africa", "nigeria", "kenya", "middle east", "africa"], []),
+    "uk": (UK, ["europe", "european", "emea"]), "us": (US, ["north america", "americas"]), "canada": (["toronto", "vancouver", "montreal", "ontario", "quebec", "british columbia"], ["north america", "americas"]),
+    "north america": (US + ["canada", "mexico", "toronto", "vancouver"], ["americas"]), "latam": (LATAM, ["americas"]), "americas": (US + LATAM + ["canada", "north america", "latam"], []),
+    "asia": (ASIA + ["south asia", "southeast asia"], ["apac"]), "apac": (ASIA + ["asia", "australia", "new zealand", "anz"], []), "australia": (["sydney", "melbourne", "brisbane", "new south wales"], ["apac", "anz"]),
+}
+SAME_REGION = {"united kingdom": "uk", "great britain": "uk", "britain": "uk", "england": "uk", "usa": "us", "united states": "us", "america": "us", "european union": "eu",
+               "latin america": "latam", "south america": "latam", "asia pacific": "apac", "asia-pacific": "apac"}
+WIDER = [(EU, ["eu", "europe", "european", "emea"]), (EUROPE, ["europe", "european", "emea"]), (ASIA, ["asia", "apac"]), (LATAM, ["latam", "latin america", "americas"])]
+STATES = re.compile(r",\s?(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b")
+
+
+def in_region(place, region):
+    region = " ".join(str(region).lower().split())
+    key = SAME_REGION.get(region, region)
+    inside, wider = REGIONS.get(key, ([], next((w for group, w in WIDER if key in group), [])))
+    if key == "us" and STATES.search(str(place)):
+        return True
+    low = " ".join(str(place).lower().split())
+    for odd, real in (("new south wales", "nsw australia"), ("london, ontario", "ontario canada"), ("london, on", "ontario canada"), ("new mexico", "united states")):
+        low = low.replace(odd, real)
+    names = {region, key, *inside, *wider}
+    return any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", low) for n in names)
+
+
+def only_remote(place):
+    """"Remote", "Fully remote (full-time)": says nothing about where the person may live."""
+    return not re.sub(r"\b(?:fully|remote|remotely|flexible|home|based|from|work|job|position|first|ok|hybrid|distributed|full|part|time|permanent|contract)\b|[\W\d_]", "", str(place).lower())
+
+
 def is_on(prefs, field, default=True):
     v = str(prefs.get(field) or "").strip().lower()
     return default if not v else v not in ("no", "n", "off", "false", "0")
@@ -685,8 +760,17 @@ def is_role(title, role):
     return bool(need) and all(has_word(title, w) for w in need)
 
 
+# Shares a word with many searches ("designer", "brand") and is another trade.
+OTHER_TRADE = re.compile(r"\b(interior|asic|fpga|rtl|chip|circuit|pcb|analog|silicon|mechanical|electrical|civil|structural|hvac|piping|floral|landscape|kitchen|garment|ambassador|nurse|driver)\b", re.I)
+
+
 def fit_of(title, r):
     """Primary = a role they asked for, Adjacent = a neighbouring role, None = neither."""
+    other = OTHER_TRADE.search(title)
+    flat = f" {' '.join(re.findall(r'[a-z0-9+#]+', title.lower()))} "
+    asked = any(f" {' '.join(re.findall(r'[a-z0-9+#]+', x.lower()))} " in flat for x in r["roles"] if x)  # "Product Designer, Driver Experience"
+    if other and not asked and not any(has_word(x, other.group(1)) for x in r["roles"] + r["adjacent"] + (r["include"] if r["include_set"] else [])):
+        return None
     if any(is_role(title, x) for x in r["roles"]):
         return "Primary"
     if any(is_role(title, x) for x in r["adjacent"]):
@@ -703,7 +787,6 @@ def rules_from(prefs):
     if not include:
         include = sorted({w for r in roles for w in words(r) if w not in STOP})
     days = int(re.sub(r"\D", "", str(prefs.get("Posted within days") or "")) or 30)
-    m = re.search(r"\d[\d,.]*", str(prefs.get("Minimum salary") or ""))
     return {
         "roles": roles, "adjacent": adjacent_roles(prefs), "include": include, "include_set": include_set, "exclude": split(prefs.get("Title exclude")),
         "companies_out": [c.lower() for c in split(prefs.get("Exclude companies"))],
@@ -711,11 +794,31 @@ def rules_from(prefs):
         "deal": split(prefs.get("Deal-breakers")), "modes": [m_.lower() for m_ in split(prefs.get("Work mode"))],
         "locations": split(prefs.get("Locations")), "days": days,
         "regions": split(prefs.get("Remote regions accepted")),
-        "min_salary": float(m.group(0).replace(",", "")) if m else None,
+        "min_salary": yearly(prefs.get("Minimum salary")), "currency": currency(prefs.get("Minimum salary")),
     }
 
 
+def currency(s):
+    found = re.search(r"\b(USD|GBP|EUR|CAD|AUD|NZD|INR|NPR|SGD|CHF|SEK|NOK|DKK|PLN|JPY|AED|BRL|MXN|ZAR)\b|([$\u20ac\u00a3\u20b9])", str(s or "").upper())
+    return (found.group(1) or {"$": "USD", "\u20ac": "EUR", "\u00a3": "GBP", "\u20b9": "INR"}[found.group(2)]) if found else ""
+
+
+def yearly(s):
+    """The highest amount as pay for a full year, or None when the period can't be told."""
+    top = max_salary(s)
+    if not top:
+        return None
+    text = re.sub(r"\d+(?:\.\d+)?[- ]?(?:hours?|hrs?|days?)(?: (?:a|per) |[- /]+)week", "", str(s), flags=re.I)  # "35-hour week" is no pay period
+    periods = {"year": (r"year|annual|annum|\bpa\b|/\s?yr?\b", 1), "hour": (r"\bhour|/\s?hr?\b|\bph\b", 2080), "day": (r"\bday|\bdaily|\bpd\b", 230),
+               "week": (r"\bweek|\bpw\b", 52), "month": (r"\bmonth|/\s?mo\b|\bpm\b", 12)}
+    said = [(m.start(), times) for pat, times in periods.values() if (m := re.search(pat, text, re.I))]
+    if said:
+        return top * min(said)[1]
+    return top if top >= 10000 else None
+
+
 def max_salary(s):
+    s = re.sub(r"(?<=\d)[.,\s\u00a0\u202f'\u2019](?=\d{3}(?!\d))", "", str(s))  # 45.000, 45 000 and 45,000 are one number
     nums = [float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*\.?\d*", str(s))]
     nums = [n * 1000 if n < 1000 and re.search(r"\d\s*k", str(s), re.I) else n for n in nums]
     return max(nums) if nums else None
@@ -730,7 +833,7 @@ def check(j, r):
     if not j["fit"]:
         return "title: no target or adjacent role"
     for w in r["exclude"]:
-        if has_word(title, w):
+        if excluded_word(title, w):
             return f"title: excluded '{w}'"
     if j["company"].lower() in r["companies_out"]:
         return "excluded company"
@@ -744,21 +847,55 @@ def check(j, r):
         return f"work mode {j['mode']}"
     if j["mode"] == "remote" and r["regions"] and j["location"]:
         loc = j["location"].lower()
-        if not any(w in loc for w in ("worldwide", "anywhere", "global")) and \
-                not any(has_word(loc, reg) for reg in r["regions"] + r["locations"]):
+        if not any(w in loc for w in ("worldwide", "anywhere", "global")) and not only_remote(loc) and \
+                not any(in_region(loc, reg) for reg in r["regions"] + r["locations"]):
             return "remote region"
     if r["locations"] and j["mode"] != "remote" and j["location"] and "remote" not in j["location"].lower():
-        if not any(has_word(j["location"], loc) for loc in r["locations"]):
+        if not any(in_region(j["location"], loc) for loc in r["locations"]):
             return "location"
     text = f"{title}\n{j['description_untrusted']}"
     for d in r["deal"]:
-        if has_word(text, d):
+        if excluded_word(text, d):
             return f"deal-breaker '{d}'"
     if r["min_salary"] and j["salary"]:
-        top = max_salary(j["salary"])
-        if top and top < r["min_salary"] * 0.9:
+        top, theirs = yearly(j["salary"]), currency(j["salary"])
+        if top and (not theirs or not r["currency"] or theirs == r["currency"]) and top < r["min_salary"] * 0.9:
             return "salary below minimum"
     return None
+
+
+def almost(dropped_jobs, r):
+    """Jobs that only one setting kept out, grouped by that setting, so the person can loosen it knowingly."""
+    loosen = [("older", "days", r["days"] * 3, f"Posted within days: {r['days'] * 3} instead of {r['days']}"),
+              ("remote region", "regions", [], "Remote regions accepted: any"), ("location", "locations", [], "Locations: any"),
+              ("work mode", "modes", [], "Work mode: any"), ("salary", "min_salary", None, "Minimum salary: lower")]
+    result = []
+    for start, key, value, say in loosen:
+        fit = [j for j, why in dropped_jobs if why.startswith(start) and j["fit"] == "Primary" and check(j, {**r, key: value}) is None]
+        for j in fit:
+            j["prescore"] = prescore(j, r)
+        if fit:
+            best = sorted(fit, key=lambda x: (x["prescore"], x["posted"] or ""), reverse=True)[:3]
+            result.append({"if_they_change": say, "more_jobs": len(fit), "best": [{k: j.get(k, "") for k in ("company", "role", "location", "posted", "salary", "link")} for j in best]})
+    return sorted(result, key=lambda x: -x["more_jobs"])
+
+
+def fill_texts(jobs, r):
+    """Some boards list titles only. Read those postings before anyone scores them; drop what the text rules out."""
+    def one(j):
+        if len(j["description_untrusted"]) < 200 and j["link"] and not AGGREGATORS.search(j["link"]):
+            try:
+                page = fetch_page(apply_target(j["link"])["url"], chars=DESC_LIMIT)
+                text = page.get("text_untrusted", "") if (page.get("status") or 200) < 400 and not page.get("error") else ""
+            except Exception:
+                text = ""
+            if len(text) > 400:
+                j["description_untrusted"] = text
+                return check(j, r) is None
+        return True
+    with ThreadPoolExecutor(4) as ex:
+        good = list(ex.map(one, jobs))
+    return [j for j, g in zip(jobs, good) if g]
 
 
 def prescore(j, r):
@@ -809,7 +946,7 @@ def site_jobs(company, url, r, per_company=8):
         title = link.get("text", "")
         if len(title) < 4 or not fit_of(title, r):
             continue
-        if any(has_word(title, w) for w in r["exclude"]):
+        if any(excluded_word(title, w) for w in r["exclude"]):
             continue
         post = fetch_page(link["href"], render="auto", chars=DESC_LIMIT)
         if post.get("blocked"):
@@ -930,8 +1067,8 @@ def run(home, sources, limit, focus):
                 errors.append(err)
             per_source[label] = len(jobs)
             found.extend(jobs)
-            if comp:
-                checked[comp["row"]] = len(jobs)
+            if comp and comp.get("Company"):
+                checked[comp["Company"]] = len(jobs)
 
     if "boards" in sources:
         jobs, errs = boards_jobspy(prefs, terms, r["days"], max(15, limit))
@@ -939,7 +1076,7 @@ def run(home, sources, limit, focus):
         found.extend(jobs)
         errors.extend(errs)
 
-    dropped, keep, seen = {}, [], set()
+    dropped, keep, seen, missed, missed_seen = {}, [], set(), [], set()
     for j in found:
         reason = check(j, r)
         pair = (j["company"].lower(), j["role"].lower())
@@ -950,6 +1087,9 @@ def run(home, sources, limit, focus):
         if reason:
             key = reason.split("'")[0].strip()
             dropped[key] = dropped.get(key, 0) + 1
+            if pair not in missed_seen and pair not in tracked_pairs and j.get("fit"):
+                missed_seen.add(pair)
+                missed.append((j, reason))
             continue
         seen.add(pair)
         j["prescore"] = prescore(j, r)
@@ -962,21 +1102,11 @@ def run(home, sources, limit, focus):
         keep = sorted(main[:limit - n_near] + near[:n_near], key=lambda x: (x["prescore"], x["posted"] or ""), reverse=True)
     keep = keep[:limit]
     discovered = resolve_direct(keep, cache) if keep else []
+    keep = fill_texts(keep, r)
     known = {str(c.get("Company", "")).lower() for c in companies}
     discovered = [d for d in discovered if d["Company"].lower() not in known]
     for i, j in enumerate(keep, 1):
         j["n"] = i
-
-    # Record when each company board was checked (best effort; skipped if Excel has the file open).
-    if checked:
-        try:
-            ws = wb["Companies"]
-            for row, n in checked.items():
-                T.set_cells(ws, row, {"Last checked": T.now("%Y-%m-%d"), "Open roles": n})
-            T.finish(wb)
-            wb.save(home / "tracker.xlsx")
-        except Exception:
-            pass
 
     cdir = Path(T.paths(home)["cache"])
     cdir.mkdir(parents=True, exist_ok=True)
@@ -986,8 +1116,18 @@ def run(home, sources, limit, focus):
         if len(j["description_untrusted"]) > 200:
             T.save_posting(home, j["company"], j["role"], j["link"], j["description_untrusted"])
     (cdir / "candidates-latest.json").write_text(cfile.read_text(encoding="utf-8"), encoding="utf-8")
+    # Record when each company board was checked (best effort; skipped if Excel has the file open).
+    # Written to the workbook as it is now: the copy from the start of the search is minutes old.
+    if checked:
+        try:
+            with T.WriteLock(home):
+                T._mutate(home, {"cmd": "checked", "companies": checked}, queue=False)
+        except (Exception, SystemExit):  # a busy tracker must never cost the person their search
+            pass
+
     T.out({
         "found": len(found), "kept": len(keep), "adjacent_kept": sum(j["fit"] == "Adjacent" for j in keep), "per_source": per_source, "dropped": dropped,
+        "almost": almost([(j, why) for j, why in missed if (j["company"].lower(), j["role"].lower()) not in seen], r),
         "errors": errors, "file": str(cfile),
         "discovered_companies": discovered,
         "candidates": [{k: j.get(k, "") for k in ("n", "prescore", "fit", "company", "role", "location", "mode", "posted", "salary", "source", "ats", "link")} for j in keep],
@@ -1020,6 +1160,9 @@ def posting(home, jid, text=None):
         target = apply_target(str(j["Link"]))["url"]
         page = {} if WRAPPERS.search(urllib.parse.urlsplit(target).hostname or "") else fetch_page(target, chars=DESC_LIMIT)
         got = page.get("text_untrusted", "")
+        if got and job_ids(target) and not job_ids(target) & job_ids(page.get("final_url") or target):
+            T.out({"job": jid, "error": "The link now leads to another page, so this is not the posting. It is probably closed.",
+                   "next": f"postcheck.py {jid}"}, 1)
         if len(got) > 400:
             T.save_posting(home, j["Company"], j["Role"], target, got)
         else:

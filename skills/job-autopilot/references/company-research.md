@@ -2,7 +2,7 @@
 
 So the letter fits the company as well as the role. Enough to write two true, specific sentences and to get the tone right; not a report.
 
-When: every shortlisted job that gets a letter or asks "why us", and before an interview. Once per company (`company.py need <IDs>` lists who is missing); notes stay good for 90 days. Scheduled runs can't search the web: read the company's own site only. Skip it for agencies hiding the employer's name: research the agency and you describe the wrong company.
+When: every shortlisted job that gets a letter or asks "why us", and before an interview. Once per company (`company.py need <IDs>` lists who is missing); notes stay good for 90 days. Scheduled runs can't search the web: `read` and `places` need no search. Skip it for agencies hiding the employer's name: research the agency and you describe the wrong company.
 
 ## What to look for
 
@@ -17,6 +17,26 @@ When: every shortlisted job that gets a letter or asks "why us", and before an i
 
 The best find is one where values, work and the posting meet: they say it, they do it, and this job needs it.
 
+## Where to look
+
+`company.py read` takes the company's own site; with a thin home page it also uses the site map. `company.py places` asks everywhere else at once, in about 20 seconds:
+
+| Place | Best for | Whose words |
+|---|---|---|
+| Job ads: what all of them repeat, and the open roles | `value`, `culture`, what they are building. Works when the site itself refuses | Theirs |
+| Site map, llms.txt, subdomains, sister sites | Values, handbook, life-at and careers pages the menu hides | Theirs |
+| Team blogs on Medium, the feed, posts shared on Hacker News | How they work, with dates and author names (`person`) | Theirs |
+| GitHub, Bluesky | Tone, handbooks, what they share | Theirs |
+| Podcasts | Founders and team leads describing the work | Others |
+| Wikipedia, news | `what`, `now` | Others |
+
+- `check: same company?` = found by name only. Make sure before using it: many companies share a name.
+- `whose_words: others`: fine for `what` and `now`. A value or way of working needs the company's own page, or a named person who works there.
+- A value or way of working older than 3 years: look for a newer page first; none, then keep it with its date.
+- Small local companies often have only the site, the job ads and a careers page. Say it's thin; don't pad.
+
+**Pages that refuse a program** come back in `open_in_browser`. Nothing gets past the refusal: no disguised reader, no archive copy. With the person there, the main session opens at most 3 of them in the person's own browser, reads what is on the screen and stores it with `read <ID> --url <url> --text @file`; a "verify you are human" box is theirs to click. Same for the company's LinkedIn page and Instagram. Nobody there: leave it and use the other places.
+
 ## Saving
 
 `company.py save <JOB-ID> --json @file`:
@@ -29,7 +49,7 @@ The best find is one where values, work and the posting meet: they say it, they 
  "tone": ["Short, dry sentences. Contractions. No exclamation marks."]}
 ```
 
-5 to 10 notes. `point` is your words, `quote` is theirs, word for word, 40 words at most, from a page that `company.py read` has read. The script drops a note whose quote isn't on its page. A page only the browser can open: `read <ID> --url <url> --text @file`.
+5 to 10 notes. `point` is your words, `quote` is theirs, word for word, 40 words at most, from a page that `company.py read` has read. The script drops a note whose quote isn't on its page.
 
 ## People
 

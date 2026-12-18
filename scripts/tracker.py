@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+from copy import copy
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
@@ -31,7 +32,7 @@ except ImportError:
     print(json.dumps({"error": "openpyxl is missing. Run: python -m pip install openpyxl"}))
     sys.exit(2)
 
-SCHEMA = 6
+SCHEMA = 7
 POINTER = Path.home() / ".job-autopilot.json"
 MAX_ROWS = 5000          # styling and validation reach this far
 MAX_ROW_HEIGHT = 150     # points; taller text scrolls inside the cell
@@ -67,7 +68,8 @@ SHEETS = {
              ("Company", 22, 1), ("Role", 30, 1), ("Location", 18, 1), ("Mode", 10, 0),
              ("Salary", 16, 1), ("Posted", 12, 0), ("Source", 12, 0), ("ATS", 13, 0),
              ("Link", 36, 0), ("Why it fits", 50, 1), ("Gaps", 40, 1), ("Open fields", 14, 0),
-             ("Cover letter", 26, 0), ("Found", 12, 0), ("Applied", 12, 0), ("Notes", 40, 1)],
+             ("Cover letter", 26, 0), ("Found", 12, 0), ("Applied", 12, 0),
+             ("Replied", 12, 0), ("Interviewed", 13, 0), ("Notes", 40, 1)],
     "Extra Fields": [("Job ID", 11, 0), ("Company", 20, 1), ("Question", 46, 1), ("Type", 12, 0),
                      ("Required", 12, 0), ("Options", 28, 1), ("Answer", 60, 1), ("Source", 13, 0),
                      ("Timing", 16, 0), ("State", 16, 0), ("Save to bank", 15, 0)],
@@ -633,7 +635,7 @@ def finish(wb):
             continue
         ws = wb[name]
         last_row = max(ws.max_row, 2)
-        ws.auto_filter.ref = f"A1:{get_column_letter(len(cols))}{last_row}"
+        ws.auto_filter.ref = f"A1:{get_column_letter(max([len(cols)] + [i for i, h in enumerate(headers(ws), 1) if h]))}{last_row}"
         fit_rows(ws)
     dashboard_todo(wb)
     wb.calculation.fullCalcOnLoad = True
@@ -668,9 +670,50 @@ def schema_of(wb):
     return int(m.group(1)) if m else 1
 
 
+def save_book(wb, file):
+    """Write beside the file, then swap: a reader never meets a half-written workbook. PermissionError = Excel has it open."""
+    tmp = file.with_name("tracker.saving.xlsx")
+    wb.save(tmp)
+    for left in range(5, -1, -1):
+        try:
+            return os.replace(tmp, file)
+        except PermissionError:  # another command may be reading it for a moment
+            if not left:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.2)
+
+
+def add_columns(file):
+    """Layout 6 and later: only new columns are missing. Add them at the end; everything else, the person's own columns too, stays."""
+    wb = openpyxl.load_workbook(file)
+    for name, cols in SHEETS.items():
+        if cols is None or name not in wb.sheetnames:
+            continue
+        ws = wb[name]
+        for col, width, _ in cols:
+            if norm_key(ws, col):
+                continue
+            at = max(i for i, h in enumerate(headers(ws), 1) if h) + 1
+            c, like = ws.cell(row=1, column=at, value=col), ws.cell(row=1, column=1)
+            c.fill, c.font, c.alignment, c.border = copy(like.fill), copy(like.font), copy(like.alignment), copy(like.border)
+            ws.column_dimensions[get_column_letter(at)].width = width
+    backup = file.with_name(f"tracker.backup-{now('%Y%m%d-%H%M%S')}.xlsx")
+    shutil.copy2(file, backup)
+    finish(wb)
+    save_book(wb, file)
+    return str(backup)
+
+
 def migrate(file):
     """Rebuild an older workbook in the current layout, keeping every row. Backs up the old file."""
     old = openpyxl.load_workbook(file)
+    if schema_of(old) >= 6 and all(n in old.sheetnames for n in SHEETS):
+        return add_columns(file)
+    own = [n for n in old.sheetnames if n not in SHEETS] + [f"{n}: {h}" for n, cols in SHEETS.items() if cols and n in old.sheetnames
+                                                            for h in headers(old[n]) if h and h not in [c[0] for c in cols]]
+    if own:
+        NOTES.append(f"The tracker was rebuilt in a newer layout. These are the person's own and are now only in the backup copy beside it: {', '.join(map(str, own[:8]))}.")
     wb = new_workbook()
     seed(wb)
     for name, cols in SHEETS.items():
@@ -705,7 +748,7 @@ def migrate(file):
     backup = file.with_name(f"tracker.backup-{now('%Y%m%d-%H%M%S')}.xlsx")
     shutil.copy2(file, backup)
     finish(wb)
-    wb.save(file)
+    save_book(wb, file)
     return str(backup)
 
 # ---------------------------------------------------------------- row helpers
@@ -731,7 +774,10 @@ def wrap_of(ws, header):
 
 def write_cell(ws, r, h, v):
     hs = headers(ws)
-    c = ws.cell(row=r, column=hs.index(h) + 1, value=v if v != "" else None)
+    c = ws.cell(row=r, column=hs.index(h) + 1)
+    c.value = v if v != "" else None  # cell(value=None) would leave the old text in place
+    if c.value is None and c.hyperlink:
+        c.hyperlink = None
     c.border = BORDER
     c.alignment = Alignment(vertical="top", wrap_text=wrap_of(ws, h))
     if h in LINK_COLS and isinstance(v, str) and v:
@@ -787,14 +833,34 @@ def canon_row(ws, data):
     return fixed
 
 
+STATUS_WORDS = {"interviewing": "Interview", "interviewed": "Interview", "interviews": "Interview", "reject": "Rejected", "declined": "Rejected", "refused": "Rejected",
+                "offered": "Offer", "hired": "Offer", "approved": "Ready", "sent": "Applied", "submitted": "Applied", "skip": "Skipped", "expired": "Closed"}
+
+
+def status_of(value):
+    """The status as the lists spell it, or None for a word that isn't one."""
+    v = " ".join(str(value or "").split()).lower()
+    return next((s for s in STATUSES if s.lower() == v), STATUS_WORDS.get(v))
+
+
+def check_status(data):
+    if data.get("Status"):
+        s = status_of(data["Status"])
+        if not s:
+            raise ValueError(f"'{data['Status']}' is not a status. Use one of: {', '.join(STATUSES)}")
+        data["Status"] = s
+    return data
+
+
 def clean_url(url):
     if not url:
         return ""
     try:
         p = urlsplit(url.strip())
-        drop = re.compile(r"^(utm_|trk|tracking|ref|refid|src|source|from|gh_src|lever-|position|pagenum|start)", re.I)
+        # Whole names only: "positionId" and "sourceJob" say which job it is.
+        drop = re.compile(r"^(?:utm_.*|lever-.*|trk|trkinfo|tracking|trackingid|ref|refid|referrer|src|source|from|gh_src|position|pagenum|start)$", re.I)
         keep = [(k, v) for k, v in parse_qsl(p.query) if not drop.match(k)]
-        return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), urlencode(keep), "")).lower()
+        return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), urlencode(keep), p.fragment if p.fragment[:2] in ("/", "!/") or p.fragment.startswith("/") else "")).lower()
     except Exception:
         return url.strip().lower()
 
@@ -896,10 +962,35 @@ def m_add(wb, op):
     return {"ok": True, "sheet": ws.title, "added": len(op["rows"])}
 
 
+ROW_NAMES = {"Jobs": ("ID",), "Issues": ("ID",), "Extra Fields": ("Job ID", "Question"), "Answer Bank": ("Question",), "Profile": ("Field",), "Preferences": ("Field",),
+             "Companies": ("Company",), "Works": ("Title",), "Stories": ("Title",), "Documents": ("Name",), "Improve": ("What to do",), "Writing": ("Trait",)}
+
+
+def row_name(ws, r):
+    """What a row is about, never a cell the person would edit, so a waiting change finds it after the sheet was sorted."""
+    cols = ROW_NAMES.get(ws.title) or headers(ws)[:2]
+    return [str(ws.cell(row=r, column=headers(ws).index(c) + 1).value or "") for c in cols]
+
+
+def find_row(ws, op):
+    r = int(op["row"])
+    if r < 2 or r > ws.max_row:
+        raise ValueError(f"No row {r} in {ws.title}")
+    was = op.setdefault("was", row_name(ws, r))
+    if row_name(ws, r) == was:
+        return r
+    same = [x for x in range(2, ws.max_row + 1) if row_name(ws, x) == was]
+    if len(same) != 1:
+        raise ValueError(f"The row '{' | '.join(was)}' in {ws.title} was moved or removed before the change could be written")
+    return same[0]
+
+
 def m_update(wb, op):
     ws = wb[op["sheet"]]
-    set_cells(ws, int(op["row"]), op["data"])
-    return {"ok": True, "sheet": ws.title, "row": op["row"]}
+    data = canon_row(ws, op["data"])
+    r = find_row(ws, op)
+    set_cells(ws, r, check_status(data) if ws.title == "Jobs" else data)
+    return {"ok": True, "sheet": ws.title, "row": r}
 
 
 def m_job_add(wb, op):
@@ -909,7 +1000,7 @@ def m_job_add(wb, op):
                   for d in rows(ws)}
     added, dupes = [], []
     for j in op["jobs"]:
-        j = canon_row(ws, j)
+        j = check_status(canon_row(ws, j))
         link = clean_url(j.get("Link"))
         pair = (str(j.get("Company", "")).lower().strip(), str(j.get("Role", "")).lower().strip())
         if (link and link in seen_links) or pair in seen_pairs:
@@ -934,9 +1025,17 @@ def m_job_set(wb, op):
     j = job_row(ws, op["id"])
     if not j:
         raise ValueError(f"No job {op['id']}")
-    data = canon_row(ws, op["data"])
+    data = check_status(canon_row(ws, op["data"]))
     if data.get("Status") == "Applied" and not j.get("Applied") and not data.get("Applied"):
         data["Applied"] = op["date"]
+    # Kept apart from the status: an interview that ends in a no was still an interview.
+    talked = data.get("Status") in ("Interview", "Offer")
+    if (talked or (data.get("Status") == "Rejected" and (j.get("Applied") or j.get("Interviewed")))) and not j.get("Replied") and not data.get("Replied"):
+        data["Replied"] = op["date"]
+    if data.get("Status") and data["Status"] not in ("Interview", "Offer", "Rejected", "Closed"):  # put back: the answer was a mistake
+        data.update({k: "" for k in ("Replied", "Interviewed") if j.get(k) and k not in data})
+    if data.get("Status") in ("Interview", "Offer") and not j.get("Interviewed") and not data.get("Interviewed"):
+        data["Interviewed"] = op["date"]
     set_cells(ws, j["row"], data)
     detail = ", ".join(f"{k}={v}" for k, v in data.items() if k != "Why it fits")
     log(wb, op["id"], "update", detail[:300], op.get("time"))
@@ -985,9 +1084,10 @@ def m_field_add(wb, op):
 
 def m_field_set(wb, op):
     ws = wb["Extra Fields"]
-    set_cells(ws, int(op["row"]), op["data"])
-    recount_open_fields(wb, ws.cell(row=int(op["row"]), column=1).value)
-    return {"ok": True, "row": op["row"]}
+    r = find_row(ws, op)
+    set_cells(ws, r, op["data"])
+    recount_open_fields(wb, ws.cell(row=r, column=1).value)
+    return {"ok": True, "row": r, "question": ws.cell(row=r, column=headers(ws).index("Question") + 1).value}
 
 
 def m_promote(wb, op):
@@ -1036,6 +1136,15 @@ def m_issue_set(wb, op):
     return {"ok": True, "id": op["id"]}
 
 
+def m_checked(wb, op):
+    """When each company board was last searched, and how many roles it had."""
+    ws = wb["Companies"]
+    for d in rows(ws, with_row=True):
+        if d.get("Company") in op["companies"]:
+            set_cells(ws, d["row"], {"Last checked": op["date"], "Open roles": op["companies"][d["Company"]]})
+    return {"ok": True}
+
+
 def m_log(wb, op):
     log(wb, op.get("job", ""), op.get("action", "note"), op.get("detail", ""), op.get("time"))
     return {"ok": True}
@@ -1044,9 +1153,20 @@ def m_log(wb, op):
 MUTATIONS = {"kv": m_kv, "add": m_add, "update": m_update, "job-add": m_job_add,
              "job-set": m_job_set, "approve": m_approve, "field-add": m_field_add,
              "field-set": m_field_set, "promote": m_promote, "issue-add": m_issue_add,
-             "issue-set": m_issue_set, "log": m_log}
+             "issue-set": m_issue_set, "log": m_log, "checked": m_checked}
 
 # ---------------------------------------------------------------- load / save with lock queue
+
+
+FAILED = []  # waiting changes that no longer fit the workbook
+
+
+def set_aside(home):
+    """After a save: changes that could not be applied are kept in a file, not lost and not tried for ever."""
+    (Path(home) / "pending.jsonl").unlink(missing_ok=True)
+    if FAILED:
+        with (Path(home) / "not-written.jsonl").open("a", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(x, ensure_ascii=False, default=str) + "\n" for x in FAILED)
 
 
 def load(home, replay=True):
@@ -1056,35 +1176,51 @@ def load(home, replay=True):
     wb = openpyxl.load_workbook(file)
     if schema_of(wb) < SCHEMA:
         try:
-            backup = migrate(file)
-            print(json.dumps({"migrated": True, "backup": backup}), file=sys.stderr)
-            wb = openpyxl.load_workbook(file)
+            with WriteLock(home):  # another command may have upgraded it, or changed a row, a moment ago
+                if schema_of(openpyxl.load_workbook(file)) < SCHEMA:
+                    backup = migrate(file)
+                    print(json.dumps({"migrated": True, "backup": backup}), file=sys.stderr)
+                wb = openpyxl.load_workbook(file)
         except PermissionError:
             NOTES.append("This workbook uses an older layout (no Dashboard, Issues, Companies or Stories sheets). "
                          "Save and close it in Excel; the next command upgrades it and keeps a backup.")
     queued = []
+    FAILED.clear()
     pending = home / "pending.jsonl"
     if replay and pending.exists():
         for line in pending.read_text(encoding="utf-8").splitlines():
             if line.strip():
-                op = json.loads(line)
-                MUTATIONS[op["cmd"]](wb, op)
-                queued.append(op)
+                op = {}
+                try:
+                    op = json.loads(line)
+                    MUTATIONS[op["cmd"]](wb, op)
+                    queued.append(op)
+                except Exception as e:  # its row was deleted, or the line was cut off: never block everything else
+                    FAILED.append({**(op or {"line": line}), "why": str(e)[:200]})
+    if FAILED:
+        what = "; ".join(f"{x.get('cmd', 'a change')} {x.get('id') or ' | '.join(x.get('was', []))}: {x['why']}" for x in FAILED[:3])
+        NOTES.append(f"{len(FAILED)} change(s) made while Excel had the file open could not be written. Tell the person: {what}")
     return wb, queued
 
 
 class WriteLock:
     """One writer at a time across processes (parallel agents call tracker.py at once)."""
 
+    depth = 0  # taken again inside itself (an upgrade during a write): already ours
+
     def __init__(self, home, wait=60):
-        self.path, self.wait, self.fd = home / ".tracker.lock", wait, None
+        self.path, self.wait, self.fd = Path(home) / ".tracker.lock", wait, None
 
     def __enter__(self):
+        if WriteLock.depth:
+            WriteLock.depth += 1
+            return self
         start = time.time()
         while True:
             try:
                 self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
                 os.write(self.fd, str(os.getpid()).encode())
+                WriteLock.depth = 1
                 return self
             except FileExistsError:
                 try:
@@ -1098,6 +1234,9 @@ class WriteLock:
                 time.sleep(0.2)
 
     def __exit__(self, *exc):
+        WriteLock.depth -= 1
+        if WriteLock.depth:
+            return
         if self.fd is not None:
             os.close(self.fd)
         try:
@@ -1117,10 +1256,12 @@ def export_md(home, wb):
 
 def mutate(home, op):
     with WriteLock(home):
-        _mutate(home, op)
+        result = _mutate(home, op)
+    out(result)
 
 
-def _mutate(home, op):
+def _mutate(home, op, queue=True):
+    """Apply one change to the workbook as it is now. queue=False: skip it when Excel has the file open."""
     op.setdefault("date", now("%Y-%m-%d"))
     op.setdefault("time", now())
     wb, queued = load(home)
@@ -1131,19 +1272,20 @@ def _mutate(home, op):
     file, pending = home / "tracker.xlsx", home / "pending.jsonl"
     try:
         finish(wb)
-        wb.save(file)
-        if pending.exists():
-            pending.unlink()
+        save_book(wb, file)
+        set_aside(home)
         export_md(home, wb)
         if queued:
             result["replayed_queued"] = len(queued)
     except PermissionError:
+        if not queue:
+            return {"ok": False}
         with pending.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(op, ensure_ascii=False, default=str) + "\n")
         result["queued"] = True
         result["note"] = ("tracker.xlsx is open in Excel. Saved to the queue; it is written on the "
                           "next change after Excel closes the file.")
-    out(result)
+    return result
 
 # ---------------------------------------------------------------- reads
 
@@ -1201,16 +1343,18 @@ def cmd_gaps(home):
 def cmd_quiet(home, days):
     """Applications with no answer: which deserve one follow-up now, and which to stop waiting for."""
     wb, _ = load(home)
-    today, due, waiting, let_go = datetime.now(), [], 0, []
+    today, due, waiting, let_go, undated = datetime.now(), [], 0, [], []
+    sent = {d.get("Job ID") for d in rows(wb["Log"]) if d.get("Action") == "followup-sent"}
     for d in rows(wb["Jobs"]):
-        if d.get("Status") != "Applied":
+        if status_of(d.get("Status")) != "Applied":
             continue
         try:
             n = (today - datetime.strptime(str(d.get("Applied"))[:10], "%Y-%m-%d")).days
         except ValueError:
+            undated.append({"job": d["ID"], "company": d.get("Company"), "role": d.get("Role")})
             continue
-        chased = (Path(home) / "letters" / f"{d['ID']}-followup.md").exists()
-        item = {"job": d["ID"], "company": d["Company"], "role": d["Role"], "days": n, "followup_drafted": chased}
+        chased = d["ID"] in sent
+        item = {"job": d["ID"], "company": d.get("Company"), "role": d.get("Role"), "days": n, "followup_drafted": (Path(home) / "letters" / f"{d['ID']}-followup.md").exists()}
         if n >= 45:
             let_go.append(item)
         elif n >= days and not chased:
@@ -1218,7 +1362,9 @@ def cmd_quiet(home, days):
         else:
             waiting += 1
     out({"follow_up_now": sorted(due, key=lambda x: x["days"]), "still_waiting": waiting, "stop_waiting": let_go,
-         "next": "One short follow-up each, only where there is someone to write to (application-writing/references/messages.md). The person sends it."})
+         **({"no_applied_date": undated, "ask": "Applied without a date: ask roughly when, then job-set Applied."} if undated else {}),
+         "next": "One short follow-up each, only where there is someone to write to (application-writing/references/messages.md). The person sends it; "
+                 "once they say so: tracker.py log --job <ID> --action followup-sent. followup_drafted: it is written, ask whether it went out."})
 
 
 def cmd_jobs(home, status=None, approved=False, full=False):
@@ -1352,14 +1498,16 @@ def cmd_open(home, sheet=None):
     file = home / "tracker.xlsx"
     sheet = sheet or "Dashboard"
     try:
-        wb, _ = load(home)  # upgrades an older layout first, when Excel is not holding the file
-        if sheet in wb.sheetnames:
-            wb.active = wb.sheetnames.index(sheet)
-            for ws in wb.worksheets:
-                ws.sheet_view.tabSelected = ws.title == sheet
-            finish(wb)
-            wb.save(file)
-            export_md(home, wb)
+        with WriteLock(home):
+            wb, _ = load(home)  # upgrades an older layout first, when Excel is not holding the file
+            if sheet in wb.sheetnames:
+                wb.active = wb.sheetnames.index(sheet)
+                for ws in wb.worksheets:
+                    ws.sheet_view.tabSelected = ws.title == sheet
+                finish(wb)
+                save_book(wb, file)
+                set_aside(home)
+                export_md(home, wb)
     except PermissionError:
         NOTES.append("Excel already has the tracker open, so it was not refreshed. Close it and run open again.")
     except SystemExit:

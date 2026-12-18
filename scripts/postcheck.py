@@ -147,19 +147,12 @@ def last(home, job):
     return got
 
 
-def ids(url):
-    """What identifies one posting in its address: long numbers, uuids, and the last part of the path."""
-    p = urllib.parse.urlsplit(url or "")
-    parts = [x for x in p.path.lower().split("/") if x and x not in ("apply", "application", "applymanually", "new", "c")]
-    return set(re.findall(r"[0-9a-f]{8}-[0-9a-f-]{27}|\d{5,}", f"{p.path} {p.query}".lower())) | set(parts[-1:])
-
-
 def on_board(job, board, listed):
     """The job as the company's public board lists it. False: gone. None: the board can't settle it."""
     if not listed:
         return None  # no answer, or an empty one from a wrong token: no proof
     link = str(job.get("Link") or "")
-    hit = next((x for x in listed if T.clean_url(x["link"]) == T.clean_url(link)), None) or next((x for x in listed if ids(x["link"]) & ids(link)), None)
+    hit = next((x for x in listed if T.clean_url(x["link"]) == T.clean_url(link)), None) or next((x for x in listed if S.job_ids(x["link"]) & S.job_ids(link)), None)
     if hit:
         return hit
     own = S.detect(link, fetch=False)
@@ -203,7 +196,7 @@ def check(home, job, companies, seen_boards):
         text, raw, status = page.get("text_untrusted", ""), page.get("raw", ""), page.get("status") or 200
         role = S.words(job["Role"]) - S.STOP
         named = role <= S.words(text)
-        moved = bool(ids(link)) and not ids(link) & ids(page.get("final_url") or link)
+        moved = bool(S.job_ids(link)) and not S.job_ids(link) & S.job_ids(page.get("final_url") or link)
         if not page.get("blocked") and (status in (404, 410) or says(CLOSED, text[:6000])):
             closed = True
             reasons.append("The job page is gone or says it is closed.")

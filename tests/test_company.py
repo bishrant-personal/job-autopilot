@@ -217,7 +217,68 @@ for j, n in (("JOB-0001", 12), ("JOB-0002", 3), ("JOB-0003", 60)):
 q = run("tracker.py", "quiet")
 ok("follow up once, wait, or let go", [x["job"] for x in q.get("follow_up_now", [])] == ["JOB-0001"] and q["still_waiting"] == 1 and [x["job"] for x in q["stop_waiting"]] == ["JOB-0003"], q)
 (home / "letters" / "JOB-0001-followup.md").write_text("Hi", encoding="utf-8")
+ok("a drafted follow-up that nobody sent is still shown", [x["followup_drafted"] for x in run("tracker.py", "quiet").get("follow_up_now")] == [True])
+run("tracker.py", "log", "--job", "JOB-0001", "--action", "followup-sent")
 ok("never chased twice", run("tracker.py", "quiet").get("follow_up_now") == [])
+
+# ---- other public places, when the site says little or refuses
+import touchpoints as TP  # noqa: E402
+import time as clock  # noqa: E402
+t = clock.time()
+ok("a page with a long encoded image doesn't hang the reader", S.ats_in_html("https://x.example/", "A" * 400000) is None and clock.time() - t < 5, clock.time() - t)
+ok("a board on the page is still found", (S.ats_in_html("https://x.example/", '<a href="https://fernleaf.recruitee.com/o/designer">') or {}).get("token") == "fernleaf")
+loc = lambda p, d="": f"<url><loc>{B}{p}</loc>{f'<lastmod>{d}</lastmod>' if d else ''}</url>"  # noqa: E731
+PAGES["/sitemap.xml"] = "<urlset>" + loc("/values") + loc("/about-us") + loc("/clients/insurance-company") + loc("/blog/new-price-list", "2026-12-01") + loc("/blog/how-we-hire", "2024-02-01") + loc("/de/ueber/team") + "</urlset>"
+got = [x["url"].replace(B, "") for x in TP.map_links(B)]
+ok("site map: values first, posts on how they work before news, no client pages or translations", got == ["/values", "/about-us", "/blog/how-we-hire", "/blog/new-price-list"], got)
+PAGES["/feed"] = f"<rss><item><title>Our new price list</title><link>{B}/blog/p</link><pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate></item><item><title>Why we print in two colours</title><link>{B}/blog/two-colours</link><dc:creator><![CDATA[Priya Example]]></dc:creator><pubDate>Mon, 02 Nov 2026 10:00:00 GMT</pubDate></item><item><title>How we did it, in a magazine</title><link>https://mag.example/a</link></item></rss>"
+ctx = {"company": "Fernleaf", "site": B, "domain": "127.0.0.1", "raw": '<a href="https://github.com/fernleaf">g</a><a href="https://www.linkedin.com/company/fernleaf/">l</a><a href="https://lifeatfernleaf.com/x">life</a><a href="https://partner.example/">p</a>', "board": {"ats": "greenhouse", "token": "fernleaf"}}
+items = TP.feeds(ctx)[1]
+ok("feed: posts on how they work first, with author and date", items[0].get("author") == "Priya Example" and items[0]["date"] == "2026-11-02" and items[-1]["title"] == "Our new price list", items)
+ok("a magazine in their feed counts as someone else's words", [i["by"] for i in items if "mag.example" in i["url"]] == ["others"])
+sites = TP.other_sites(ctx)[1]
+ok("profiles and sister sites their page links to", [x["where"] for x in sites] == ["github", "linkedin", "another site of theirs"] and "how" in sites[1], sites)
+S.ATS_FETCH["greenhouse"] = lambda token, company, cache: [S.job(company, f"Role {i}", f"https://boards.greenhouse.io/fernleaf/jobs/{i}", desc=f"<p>We write decisions down so nobody has to ask twice.</p><p>Only for role number {i} in this long line.</p>") for i in range(4)]
+ads = TP.job_ads(ctx)[0][0]["text"]
+ok("job ads: what they all repeat, and the open roles", "We write decisions down" in ads and "Only for role" not in ads and "Role 3" in ads, ads)
+real = TP.get
+TP.get = lambda url: {"query": {"pages": {"1": {"title": "Fernleaf (band)"}}}} if "wikipedia" in url else {"results": [
+    {"trackName": "Fernleaf curse", "description": "Ghosts.", "releaseDate": "2026-10-01", "trackViewUrl": "https://p.example/1"},
+    {"trackName": "How Fernleaf prints", "description": "Priya, head of design, from 127.0.0.1", "releaseDate": "2026-10-01", "trackViewUrl": "https://p.example/2"},
+    {"trackName": "Fernleaf CEO on menus", "description": "The founder talks.", "releaseDate": "2026-10-01", "trackViewUrl": "https://p.example/3"}]}
+ok("an encyclopedia article without their domain is another company", TP.wikipedia(ctx) == ([], []))
+pods = TP.podcasts(ctx)[1]
+ok("podcasts: people who work there; unsure ones say so", [("check" in x) for x in pods] == [False, True], pods)
+ok("dropbox.com is not box.com", not TP.under("www.dropbox.com", "box.com") and TP.under("blog.box.com", "box.com") and not TP.mentions("box.com", "see dropbox.com"))
+TP.get = lambda url: {"name": "Vercel", "description": "Deploy", "blog": "https://vercel.com"} if "/orgs/" in url and "repos" not in url else []
+ok("a tool credited in the footer is not the company", TP.github({**ctx, "domain": "fernleaf.example", "raw": '<a href="https://github.com/vercel/next.js">Built with</a>'}) == ([], []))
+TP.allowed = lambda url: f"<rss><channel><title><![CDATA[Fernleaf Design - Medium]]></title><item><title>How we hire</title><link>https://medium.com/fernleaf-design/a?source=rss</link><pubDate>{datetime.now():%a, %d %b %Y} 10:00:00 GMT</pubDate></item></channel></rss>" if url.endswith("/fernleaf-design") else "<rss><title>Leaves - Medium</title></rss>"
+tb = TP.team_blogs(ctx)[1]
+ok("team blog found by name, and marked to be checked when it doesn't name their site", [x["url"] for x in tb] == ["https://medium.com/fernleaf-design/a"] and "check" in tb[0], tb)
+TP.get = lambda url: 1 / 0
+for n in ("subdomains", "news", "llms.txt"):
+    TP.ASK[n] = lambda c: 1 / 0
+pages, found, said = TP.ask_all(ctx)
+ok("one place failing never stops the others", said["wikipedia"].startswith("no answer") and found and pages, said)
+TP.get = real
+cf = C.cache_file(home, "Fernleaf")
+store = C.load_pages(home, "Fernleaf")
+store["pages"] += [TP.page("https://en.wikipedia.org/wiki/Fernleaf", "Fernleaf", "Fernleaf is known for its calm and careful work culture.", "others")]
+cf.write_text(json.dumps(store), encoding="utf-8")
+n = {"quote": "known for its calm and careful work culture", "url": "https://en.wikipedia.org/wiki/Fernleaf", "point": "Calm work."}
+r = run("company.py", "save", "Fernleaf", "--json", put("o.json", {"notes": [{**n, "about": "value"}, {**n, "about": "what"}]}))
+ok("a value needs their own words; others' words are marked", r.get("kept") == 1 and "someone else" in r["dropped"][0]["why"] and "written by others" in run("company.py", "show", "Fernleaf")["notes_untrusted"], r)
+st = {"site": "https://fernleaf.example", "others": ["https://en.wikipedia.org/wiki/F"], "own": ["https://mag.example/ours"]}
+ok("whose words a page holds", [C.whose(u, st, "Fernleaf") for u in ("https://blog.fernleaf.example/a", "https://medium.com/fernleaf-design/a", "https://mag.example/ours", "https://techcrunch.com/fernleaf", "https://en.wikipedia.org/wiki/F", "https://notfernleaf.example/")][:5] == ["own", "own", "own", "others", "others"])
+n_asked = len(asked)
+r = run("company.py", "read", "Fernleaf", "--also", "https://en.wikipedia.org/wiki/Fernleaf", "--chars", "5000")
+ok("reading the rest of a saved page shows it and keeps whose words it holds", r["pages"][0].get("whose_words") == "others" and len(asked) == n_asked, r)
+S.ROBOTS.clear()
+real_text, S.http_text = S.http_text, lambda url: "User-agent: *\nAllow: /\nDisallow: /private/\nDisallow: /*?draft="
+ok("robots.txt: the closer rule wins", S.robots_allows("https://r.example/a") and not S.robots_allows("https://r.example/private/x") and not S.robots_allows("https://r.example/a?draft=1"))
+S.http_text = real_text
+r = run("company.py", "read", "Fernleaf", "--also", B + "/secret/values")
+ok("a page that refuses programs is offered to the person's browser, not read", r.get("open_in_browser") == [B + "/secret/values"] and "/secret/values" not in asked, r)
 srv.shutdown()
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(bool(fails))
