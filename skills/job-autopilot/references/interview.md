@@ -9,7 +9,7 @@ Goal: fill the tracker with everything an application can ask for, in as few que
 3. **One intake message** (the person answers what they can, in any order; the rest comes from documents and follow-ups):
    - resume, 3-5 cover letters, education material, portfolio or work samples (files or links);
    - roles they want, seniority, locations and work mode, minimum salary, industries, companies to avoid, deal-breakers;
-   - work authorisation, visa sponsorship, notice period, earliest start, relocation;
+   - the country they live in, every other country where they may legally work, whether they need visa sponsorship, notice period, earliest start, relocation (the search leaves out jobs that hire only elsewhere, so this comes before any search);
    - 10-30 companies they would love to work at;
    - which browser to use, and whether to use LinkedIn (their own logged-in browser, low volume);
    - whether I may create accounts on company job sites for them when one is needed, and accept those sites' account terms;
@@ -51,7 +51,7 @@ Run `gaps`. Ask the missing items in small groups (3 to 5 per message), plain wo
 - **Target companies:** ask for 10-30 companies they would love to work at (and "companies like X"). Find each careers URL, `jobsearch.py detect <urls>`, then one `add Companies` call with `Company`, `Careers URL`, `ATS`, `Board token`, `Priority`. These are searched by API, no browser needed.
 - **Adjacent roles:** build the list with `adjacent-roles.md` and save it. Mention that jobs where they miss some requirements are shown separately.
 - **Sign-ins:** save `Create accounts` (yes / no). For sites where they already have an account: `accounts.py add <site>` opens a small window for the password. Never ask for a password in chat.
-- **Search filters:** fill `Title must include any`, `Title exclude`, `Must have keywords`, `Deal-breakers`, `Remote regions accepted` in Preferences. Check with `jobsearch.py explain "<a title they want>"` and `explain "<a title they do not want>"` that the filters behave.
+- **Search filters:** fill `Title must include any`, `Title exclude`, `Must have keywords`, `Deal-breakers`, `Remote regions accepted`, `Can work in` in Preferences. Check with `explain "<title>" --location "United States" --mode remote` that a job hiring only elsewhere is dropped. Check with `jobsearch.py explain "<a title they want>"` and `explain "<a title they do not want>"` that the filters behave.
 
 ## 4. Answer Bank
 
