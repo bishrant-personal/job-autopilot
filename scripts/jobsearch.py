@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adjacent as ADJ  # noqa: E402
 import tracker as T  # noqa: E402
 
-UA = "job-autopilot/0.8 (personal job search; +https://github.com/)"
+UA = "job-autopilot/0.9 (personal job search; +https://github.com/)"
 DESC_LIMIT = 8000  # requirements often sit near the end of a posting
 STOP = {"senior", "sr", "junior", "jr", "lead", "staff", "principal", "head", "of", "and", "the", "a",
         "i", "ii", "iii", "mid", "level", "remote", "&", "-", "/", "for", "in"}
@@ -1196,7 +1196,7 @@ def main():
     s.add_argument("url"); s.add_argument("--render", choices=["auto", "always", "never"], default="auto")
     s.add_argument("--chars", type=int, default=6000)
     s = sub.add_parser("fields", help="Read an application form's questions headless (Playwright); never types or submits")
-    s.add_argument("url")
+    s.add_argument("url"); s.add_argument("--job", help="job ID: also remembers whether the form wants a letter or long answers")
     s = sub.add_parser("linkedin", help="LinkedIn search URLs from Preferences, for the person's browser")
     s.add_argument("--easy", action="store_true", help="Easy Apply only"); s.add_argument("--days", type=int, default=7)
     s.add_argument("--focus")
@@ -1222,7 +1222,12 @@ def main():
     elif a.cmd == "linkedin":
         T.out(linkedin_urls(home, a.easy, a.days, a.focus))
     elif a.cmd == "fields":
-        T.out(form_fields(a.url))
+        got = form_fields(a.url)
+        if a.job and len(got.get("fields", [])) >= 2 and not got.get("note"):
+            import effort
+            got["asks_for"] = effort.asks_for(got["fields"])
+            effort.save_form(home, a.job, got["asks_for"])
+        T.out(got)
     elif a.cmd == "resolve":
         T.out(apply_target(a.url))
     elif a.cmd == "posting":

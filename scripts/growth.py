@@ -119,6 +119,7 @@ def replies(jobs):
             waits.append((day(j["Replied"]) - day(j["Applied"])).days)
         match = j.get("Match") if isinstance(j.get("Match"), (int, float)) else None
         for group, name in (("role", j.get("Fit") or "Primary"), ("source", str(j.get("Source") or j.get("ATS") or "unknown").split(" ->")[0]),
+                            ("effort", j.get("Prepared") or "not recorded"),
                             ("letter", "with a letter" if j.get("Cover letter") else "no letter"),
                             ("match", "unknown" if match is None else "80 and up" if match >= 80 else "under 80")):
             b = groups.setdefault(group, {}).setdefault(name, {"sent": 0, "answered": 0, "interviews": 0})

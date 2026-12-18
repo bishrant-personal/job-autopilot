@@ -2,7 +2,7 @@
 
 So the letter fits the company as well as the role. Enough to write two true, specific sentences and to get the tone right; not a report.
 
-When: every shortlisted job that gets a letter or asks "why us", and before an interview. Once per company (`company.py need <IDs>` lists who is missing); notes stay good for 90 days. Scheduled runs can't search the web: `read` and `places` need no search. Skip it for agencies hiding the employer's name: research the agency and you describe the wrong company.
+When: an approved job at Full or Standard effort that gets a letter or asks "why us", and before an interview. `effort.md` says how deep, and `company.py` stops at that limit. Once per company (`company.py need <IDs>` lists who is missing); notes stay good for 90 days. Asked about a company by name: no job or approval needed. Scheduled runs can't search the web: `read` and `places` need no search. Skip it for agencies hiding the employer's name: research the agency and you describe the wrong company.
 
 ## What to look for
 
@@ -45,11 +45,13 @@ The best find is one where values, work and the posting meet: they say it, they 
 {"notes": [
   {"about": "value", "point": "They fix files they didn't make.", "quote": "We fix the file we opened, even when it isn't ours", "url": "https://.../values"},
   {"about": "now", "point": "Opening a second print room.", "quote": "...", "url": "...", "date": "2026-11"},
-  {"about": "person", "name": "Priya Example", "role": "head of design", "point": "Wrote why they print in two colours.", "quote": "...", "url": "..."}],
+  {"about": "person", "name": "Priya Example", "role": "head of design", "team": true, "point": "Wrote why they print in two colours.", "quote": "...", "url": "..."}],
  "tone": ["Short, dry sentences. Contractions. No exclamation marks."]}
 ```
 
-5 to 10 notes. `point` is your words, `quote` is theirs, word for word, 40 words at most, from a page that `company.py read` has read. The script drops a note whose quote isn't on its page.
+Full: 5 to 10 notes. Standard: 2 to 4. Save after every round: it adds to what is there (`--replace` starts over) and says whether it is `enough`. `point` is your words, `quote` is theirs, word for word, 40 words at most, from a page that `company.py read` has read. The script drops a note whose quote isn't on its page.
+
+`"team": true` = from the team this job is in: its blog, a post, talk or interview by someone on it, about how they do the work or what they just made. For a designer that is a redesign write-up, not the company handbook. From that piece save two notes: what they believe about the craft, in their own words ("value"), and how they worked on it ("culture"). These notes make the strongest letters, so notes are not `enough` without one. One web search usually finds it, which is why it comes first. The search, `more_links` and (at Full) `places` gave nothing: save `"no_team": "where you looked"` beside `notes`, and it is no longer asked for.
 
 ## People
 

@@ -80,6 +80,8 @@ run("tracker.py", "job-add", "--json", json.dumps([
     {"Company": "Fernleaf", "Role": "Designer", "Link": "https://boards.greenhouse.io/fernleaf/jobs/1"},
     {"Company": "Fernleaf", "Role": "Print Lead", "Link": "https://boards.greenhouse.io/fernleaf/jobs/2"},
     {"Company": "Mossbank", "Role": "Designer", "Link": "https://careers.mossbank.example/jobs/9"}]))
+run("tracker.py", "approve", "JOB-0001", "JOB-0002", "JOB-0003")
+run("tracker.py", "job-set", "JOB-0001", "--json", '{"Effort": "Full"}')
 run("jobsearch.py", "posting", "JOB-0001", "--text", put("p.txt", "We need layout skills and someone who keeps the menus of every cafe readable on a busy morning. Benefits by https://perks.example/plan " * 3))
 
 n = run("company.py", "need", "JOB-0001", "JOB-0002", "JOB-0003")
@@ -266,7 +268,7 @@ store = C.load_pages(home, "Fernleaf")
 store["pages"] += [TP.page("https://en.wikipedia.org/wiki/Fernleaf", "Fernleaf", "Fernleaf is known for its calm and careful work culture.", "others")]
 cf.write_text(json.dumps(store), encoding="utf-8")
 n = {"quote": "known for its calm and careful work culture", "url": "https://en.wikipedia.org/wiki/Fernleaf", "point": "Calm work."}
-r = run("company.py", "save", "Fernleaf", "--json", put("o.json", {"notes": [{**n, "about": "value"}, {**n, "about": "what"}]}))
+r = run("company.py", "save", "Fernleaf", "--replace", "--json", put("o.json", {"notes": [{**n, "about": "value"}, {**n, "about": "what"}]}))
 ok("a value needs their own words; others' words are marked", r.get("kept") == 1 and "someone else" in r["dropped"][0]["why"] and "written by others" in run("company.py", "show", "Fernleaf")["notes_untrusted"], r)
 st = {"site": "https://fernleaf.example", "others": ["https://en.wikipedia.org/wiki/F"], "own": ["https://mag.example/ours"]}
 ok("whose words a page holds", [C.whose(u, st, "Fernleaf") for u in ("https://blog.fernleaf.example/a", "https://medium.com/fernleaf-design/a", "https://mag.example/ours", "https://techcrunch.com/fernleaf", "https://en.wikipedia.org/wiki/F", "https://notfernleaf.example/")][:5] == ["own", "own", "own", "others", "others"])

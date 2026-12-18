@@ -41,6 +41,7 @@ Working for you: branding, asked for in 7 of 8, and your cafe project shows it.
 - Each point: what to do, why with the count, how long. "Do X", not "consider improving X".
 - Plain and kind. Nothing about them as a person, age, accent, gaps or looks.
 - Never promise it will get them hired. Reply rates: say nothing under 20 applications; a rejection tells you almost nothing on its own.
+- Effort: the report groups replies by level (`effort`). With 20 or more sent at both Full and Standard, and Full not answered more often, offer to set `Highest effort` to Standard. Say that Full jobs were the better matches to begin with, so the comparison already favours Full.
 - If the list is mostly `learn_it` for things they don't want to learn, the search is aimed wrong: suggest different titles (`adjacent-roles.md`) instead.
 
 ## 4. Keep it

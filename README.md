@@ -31,7 +31,7 @@ Needs Python 3.9+ with `openpyxl`, `playwright` and `keyring` (`python -m pip in
 | Command | What happens |
 |---|---|
 | `/job-autopilot:setup` | Asks where to keep your data folder, then you hand over your resume, 3-5 cover letters, education material and work. It fills the tracker, asks only what is missing, builds your story bank and target-company list, and writes a style guide from your letters. |
-| `/job-autopilot:hunt` | Searches company job boards and remote-job APIs by script (and LinkedIn/Indeed through JobSpy, or the browser), filters by your preferences, and scores the matches. It checks each application form for extra questions, drafts the letters and answers, and opens the tracker for your approval. |
+| `/job-autopilot:hunt` | Searches company job boards and remote-job APIs by script (and LinkedIn/Indeed through JobSpy, or the browser), filters by your preferences, and scores the matches. It opens the tracker for your approval, then researches the companies, checks the forms for extra questions, and drafts letters and answers for the jobs you approved. |
 | `/job-autopilot:apply` | Shows what it will apply to, then applies to approved jobs one at a time, on company sites and LinkedIn, recording every answer and every problem. |
 | `/job-autopilot:improve` | Looks across the jobs you applied to and says what to work on: what your CV leaves out, what your portfolio doesn't show, which skills keep coming up. |
 | `/job-autopilot:interview` | Gets you ready for an interview: likely questions with your own true story for each, questions to ask them, and a practice round. |
@@ -68,9 +68,21 @@ Every hunt covers three groups, shown in the tracker's `Fit` column:
 
 `postcheck.py` looks at every shortlisted job before anything is written, and again on the day it applies. It asks the company's own job board whether the job is still listed, looks for a passed deadline or words like "interviews are under way", and reads the posting for things real employers don't ask for: fees, bank details, cheques for equipment, chat-app-only contact. Closed jobs are dropped. Jobs that are probably near the end (interviewing, or over 45 days old and not on a live company board) and suspicious ones are held back with the reason, and you decide. The submit step refuses a job without a fresh check. It can't know about a company that is choosing someone and says so nowhere.
 
+## Effort
+
+Research and letters start only after you approve a job, and the work fits the chance:
+
+| Level | Which jobs | What they get |
+|---|---|---|
+| Full | Match 85 or more, the best 3 a day | Deep company research, a full letter, always read a second time |
+| Standard | Other good matches, and stretch jobs you approve | A few company pages and a full letter, read a second time only if something is off |
+| Light | Long shots, and forms that ask for no writing | No research, a short letter only if it is required |
+
+Set `Effort` on any job to choose yourself. In Preferences, `Highest effort` saves usage everywhere. Facts are checked the same way at every level.
+
 ## Fitting the company
 
-Before a letter is written, a `company-scout` reads what the company publishes: its site, values, careers page, blog, and what people on the team have written about their work. It saves 5 to 10 short notes in `companies/`, each with a quote and a link. `company.py` checks that every quote is really on that page and drops the ones that aren't.
+Before a letter is written, a `company-scout` reads what the company publishes: its site, values, careers page, blog, and what people on the team have written about their work. It saves 2 to 10 short notes in `companies/`, each with a quote and a link. `company.py` checks that every quote is really on that page and drops the ones that aren't.
 
 The letter uses one or two of those notes, where they meet something you have really done, and leans towards the company's tone without losing your voice. It won't say "I share your values". The checks flag that, along with company sentences pasted back, naming someone who was only looked up, and "I read your post" when you haven't.
 
@@ -145,7 +157,7 @@ After every 5 applications (change it in Preferences), `growth.py` counts what t
 
 Ask "what is working?" to see which kinds of jobs, sources and letters get answers (`growth.py replies`). Under 20 applications it says the numbers are too small.
 
-`python tests/test_growth.py` checks the counting and the fact check. `python tests/test_tracker.py` checks that the tracker never loses what you entered and that the search keeps the right jobs.
+`python tests/test_growth.py` checks the counting and the fact check. `python tests/test_effort.py` checks the effort levels and their limits. `python tests/test_tracker.py` checks that the tracker never loses what you entered and that the search keeps the right jobs.
 
 ## Parallel agents
 

@@ -76,8 +76,8 @@ def prompt_for(spec):
     focus = f" Focus: {spec['focus']}." if spec.get("focus") else ""
     if spec["task"] == "hunt":
         src = f" Use --sources {spec['sources']}." if spec.get("sources") else ""
-        return (f"Use the job-autopilot skill and do what /job-autopilot:hunt does, steps 1-7 (search, score, shortlist, check that the jobs are real, "
-                f"pre-scan, research the companies, draft and check letters), with jobsearch.py run --limit {spec.get('limit', 30)}.{src}{focus} "
+        return (f"Use the job-autopilot skill and do what /job-autopilot:hunt does, steps 1-5 (search, score, shortlist, check that the jobs are real), "
+                f"then references/effort.md, Prepare, with --ahead: the few best jobs get research and a letter, the rest wait for approval. Use jobsearch.py run --limit {spec.get('limit', 30)}.{src}{focus} "
                 "Skip the browser steps (LinkedIn and browser pre-scans): record those jobs for the next attended session. "
                 f"Never submit anything. {common}")
     if spec["task"] == "digest":

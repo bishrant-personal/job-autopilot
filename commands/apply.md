@@ -11,6 +11,7 @@ Jobs for this run: $ARGUMENTS (blank = every approved job: `tracker.py jobs --ap
 
 1. **Health first.** `tracker.py where` (say its line once), then `tracker.py doctor`. Resolve `fail` items; for jobs stuck in `Applying` or `Unconfirmed`, ask the person before touching them (never re-submit blindly).
 2. **Brief and list.** `tracker.py brief`, then the approved list. **Still open?** `postcheck.py <all their IDs>` at the start of every run, LinkedIn jobs too (submit refuses jobs not checked today): `closed` → `Closed`; `late` (interviews under way, or old and not on a live company board) and `scam?` → hold back with the reason. Those are sent only if the person, having heard why, names the job. `check` with "posted N days ago": say it, and apply to the newer jobs first. Hold back jobs with a required `Needs you` field. Cap at `Daily apply cap` minus `applied_today`.
+   **Prepared?** `effort.py plan <IDs>`: for jobs under `prepare_now`, do `references/effort.md`, "Prepare", and show the drafts and questions first. With `Apply mode` `auto` and nothing to confirm, go on.
 3. **Show before starting.** Print `ID | Company | Role | Match | open questions` for this run and what is held back and why. `tracker.py open --sheet Jobs`. `review` mode: wait for "go". `auto` mode: say "starting" and go. Remind once to close Excel when done looking.
 4. **Per job**, one at a time, one tab:
    1. `job-set <ID> --json '{"Status":"Applying"}'`. Any page on the way that says the role is closed, on hold or already interviewing: stop, `Closed` or hold back.

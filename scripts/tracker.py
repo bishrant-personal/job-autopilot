@@ -32,7 +32,7 @@ except ImportError:
     print(json.dumps({"error": "openpyxl is missing. Run: python -m pip install openpyxl"}))
     sys.exit(2)
 
-SCHEMA = 7
+SCHEMA = 8
 POINTER = Path.home() / ".job-autopilot.json"
 MAX_ROWS = 5000          # styling and validation reach this far
 MAX_ROW_HEIGHT = 150     # points; taller text scrolls inside the cell
@@ -55,6 +55,7 @@ ATS_LIST = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "recr
             "teamtailor", "company-site", "linkedin", "indeed", "other"]
 YES_NO = ["Yes", "No"]
 FITS = ["Primary", "Adjacent", "Stretch"]
+EFFORTS = ["Full", "Standard", "Light"]  # scripts/effort.py says what each one means
 IMPROVE_AREAS = ["CV", "Portfolio", "Skill", "Letters", "Search"]
 IMPROVE_EFFORT = ["An hour", "A day", "A week", "Longer"]
 IMPROVE_STATES = ["To do", "Doing", "Done", "Not for me"]
@@ -64,11 +65,11 @@ IMPROVE_STATES = ["To do", "Doing", "Done", "Not for me"]
 
 SHEETS = {
     "Dashboard": None,  # free layout, built separately
-    "Jobs": [("ID", 11, 0), ("Approve", 12, 0), ("Status", 14, 0), ("Match", 10, 0), ("Fit", 11, 0),
+    "Jobs": [("ID", 11, 0), ("Approve", 12, 0), ("Status", 14, 0), ("Match", 10, 0), ("Fit", 11, 0), ("Effort", 11, 0),
              ("Company", 22, 1), ("Role", 30, 1), ("Location", 18, 1), ("Mode", 10, 0),
              ("Salary", 16, 1), ("Posted", 12, 0), ("Source", 12, 0), ("ATS", 13, 0),
              ("Link", 36, 0), ("Why it fits", 50, 1), ("Gaps", 40, 1), ("Open fields", 14, 0),
-             ("Cover letter", 26, 0), ("Found", 12, 0), ("Applied", 12, 0),
+             ("Cover letter", 26, 0), ("Prepared", 12, 0), ("Found", 12, 0), ("Applied", 12, 0),
              ("Replied", 12, 0), ("Interviewed", 13, 0), ("Notes", 40, 1)],
     "Extra Fields": [("Job ID", 11, 0), ("Company", 20, 1), ("Question", 46, 1), ("Type", 12, 0),
                      ("Required", 12, 0), ("Options", 28, 1), ("Answer", 60, 1), ("Source", 13, 0),
@@ -166,6 +167,10 @@ PREF_SEED = [
     ("Run", "Minimum match", "70", "0-100; lower scores are not shortlisted"),
     ("Run", "Stretch jobs shown", "5", "Jobs per hunt where you miss some requirements, shown with what is missing so you can decide; 0 = none"),
     ("Run", "Stretch minimum match", "45", "0-100; stretch jobs score between this and Minimum match"),
+    ("Run", "Highest effort", "full", "full / standard / light = the most Claude spends on one job by itself; standard or light saves usage. Effort in the Jobs sheet wins over it"),
+    ("Run", "Full effort from", "85", "Match score from which a job gets the deepest research, the best letter and a second read"),
+    ("Run", "Full effort jobs per day", "3", "More strong matches than this get Standard effort that day"),
+    ("Run", "Prepare ahead", "3", "Scheduled runs only: how many of the best new jobs get research and a letter before you approve them; 0 = none"),
     ("Run", "Daily apply cap", "15", "Hard limit per day"),
     ("Run", "LinkedIn Easy Apply cap", "10", "Easy Apply submits per day (LinkedIn restricts automation; keep it low)"),
     ("Run", "Use LinkedIn", "", "yes = search and Easy Apply in the person's own logged-in browser; no = skip LinkedIn"),
@@ -178,6 +183,7 @@ PREF_SEED = [
     ("Run", "Growth review after", "5", "After this many new applications, Claude looks across them and says what to improve in your CV, portfolio and skills; 0 = only when you ask"),
     ("Run", "Voluntary questions", "decline", "decline = 'prefer not to say'; profile = use Profile values"),
 ]
+NEW_PREFS = {"Highest effort", "Full effort from", "Full effort jobs per day", "Prepare ahead"}  # added to trackers made before layout 8
 BANK_SEED = [
     "Why do you want to work here?", "Why are you a good fit for this role?",
     "Tell us about yourself.", "What are your salary expectations?",
@@ -463,6 +469,7 @@ def validations(ws):
         add_list(ws, "Approve", YES_NO)
         add_list(ws, "Status", STATUSES)
         add_list(ws, "Fit", FITS)
+        add_list(ws, "Effort", EFFORTS)
         add_list(ws, "ATS", ATS_LIST)
         add_list(ws, "Mode", ["remote", "hybrid", "onsite"])
     elif n == "Extra Fields":
@@ -698,6 +705,12 @@ def add_columns(file):
             c, like = ws.cell(row=1, column=at, value=col), ws.cell(row=1, column=1)
             c.fill, c.font, c.alignment, c.border = copy(like.fill), copy(like.font), copy(like.alignment), copy(like.border)
             ws.column_dimensions[get_column_letter(at)].width = width
+            if (name, col) == ("Jobs", "Effort"):
+                add_list(ws, col, EFFORTS)
+    have = {str(d.get("Field", "")).lower() for d in rows(wb["Preferences"])}
+    for section, field, value, note in PREF_SEED:
+        if field in NEW_PREFS and field.lower() not in have:
+            append_row(wb["Preferences"], {"Section": section, "Field": field, "Value": value, "Notes": note})
     backup = file.with_name(f"tracker.backup-{now('%Y%m%d-%H%M%S')}.xlsx")
     shutil.copy2(file, backup)
     finish(wb)
@@ -1370,7 +1383,7 @@ def cmd_quiet(home, days):
 def cmd_jobs(home, status=None, approved=False, full=False):
     wb, _ = load(home)
     want = {s.strip().lower() for s in status.split(",")} if status else None
-    keep = ("ID", "Approve", "Status", "Company", "Role", "Match", "Fit", "Gaps", "Link", "ATS", "Open fields", "Cover letter")
+    keep = ("ID", "Approve", "Status", "Company", "Role", "Match", "Fit", "Gaps", "Link", "ATS", "Open fields", "Cover letter", "Effort", "Prepared")
     result = []
     for j in rows(wb["Jobs"]):
         if want and str(j.get("Status", "")).lower() not in want:

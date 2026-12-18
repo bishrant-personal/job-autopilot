@@ -37,7 +37,7 @@ Just say what you want, in your own words:
 
 | Say | What happens |
 |---|---|
-| "Find me jobs" | It searches for your role and similar ones, picks the best matches, drafts letters, and opens your tracker so you can approve. Jobs where you miss a requirement are shown separately, so you can decide to try anyway. |
+| "Find me jobs" | It searches for your role and similar ones, picks the best matches and opens your tracker so you can approve. Then it researches those companies and drafts the letters. Jobs where you miss a requirement are shown separately, so you can decide to try anyway. |
 | "Apply to the ones I approved" | It goes to each company's site, signs in, fills in the form and sends it, one at a time. It tells you what needs you. |
 | "What is this company like?" | It reads what the company publishes and tells you what they care about, with links. Your letters use it, so they fit the company as well as the job. |
 | "Is this job real?" | It checks that the company still lists the job, that it isn't already near the end, and that it isn't a scam. It does this for every job it finds, and again right before applying. |

@@ -8,7 +8,7 @@ description: Find jobs and apply to them for the user from a local Excel tracker
 | Phase | Command | Result |
 |---|---|---|
 | 1. Learn the person | `/job-autopilot:setup` | Profile, work, education, works, stories, target companies, writing style, answer bank |
-| 2. Find and shortlist | `/job-autopilot:hunt` | Scripted search, scored shortlist in **Jobs**, extra questions in **Extra Fields**, drafts, tracker opened for approval |
+| 2. Find and shortlist | `/job-autopilot:hunt` | Scripted search, scored shortlist in **Jobs** for approval, then research, questions and drafts for the approved jobs |
 | 3. Apply | `/job-autopilot:apply` | Approved jobs submitted on company sites (helper window) and LinkedIn (their browser), every answer and problem recorded |
 | 4. Get better | `/job-autopilot:improve` | What the jobs they applied to keep asking for, and what to fix in the CV, portfolio and skills |
 | 5. Interview | `/job-autopilot:interview` | Likely questions with their own true story for each, questions to ask, a practice round |
@@ -80,11 +80,14 @@ S="python ${CLAUDE_PLUGIN_ROOT}/scripts/jobsearch.py"
 $S run [--sources companies,feeds,boards] [--limit 30] [--focus "..."]
 $S show 1 4 9   |   $S detect <careers URL...>   |   $S explain "<title>" [--location ..] [--mode ..]
 $S page <url> [--render auto|always|never]   # read any page as text; Playwright only if JS is needed; stops at bot checks
-$S fields <application url>               # read a form's questions headless; never types or submits
+$S fields <application url> [--job <ID>]  # read a form's questions headless; never types or submits
 $S resolve <link>                         # the company's real link behind a LinkedIn or tracking link
 $S adjacent                               # roles that overlap with the target roles
 $S posting <JOB-ID> [--text @file]        # the saved posting; fetches it, or stores text read in the browser
 $S linkedin [--easy] [--days 3]           # LinkedIn search URLs for the person's browser (references/linkedin.md)
+
+F="python ${CLAUDE_PLUGIN_ROOT}/scripts/effort.py"        # how much work each job gets (references/effort.md)
+$F plan [JOB-ID...] [--ahead] | form <JOB-ID> --letter yes|optional|no --long 1 | done <JOB-ID...> | levels
 
 K="python ${CLAUDE_PLUGIN_ROOT}/scripts/company.py"       # the company's values, culture and tone (references/company-research.md)
 $K need <JOB-ID...> | read <JOB-ID> [--site <url>] [--also <url...>] | places <JOB-ID> | save <JOB-ID> --json @f | show <JOB-ID>
@@ -126,8 +129,8 @@ This plugin ships five subagents. Fan them out in **one message** so they run at
 | `job-scout` | scores candidates against the brief, returns JSON | batch of ~8 candidates |
 | `form-scout` | pre-scans application forms headless, drafts extra answers, records fields | 2-3 jobs |
 | `company-scout` | reads what one company publishes, saves notes with sources; gets nothing about the person | company |
-| `letter-writer` | drafts the letter, loops writecheck + facts + privacy until clean | job |
-| `draft-reviewer` | cold read as the hiring manager, verdict and fixes | draft |
+| `letter-writer` | drafts the letter at the job's level, loops writecheck + facts + privacy until clean | job |
+| `draft-reviewer` | cold read as the hiring manager, verdict and fixes | draft at Full, or flagged |
 
 The main session keeps: talking to the person, approvals, the helper window and the person's browser (LinkedIn, sign-ins, every submit). **Submits are never parallel**: one browser, one job at a time.
 
@@ -159,6 +162,7 @@ Issues: one row per problem, `Owner` You/Claude, `State` Open/Fixed/Won't fix, w
 
 ## Token budget
 
+- **Ask first, then spend.** Research and letters only for approved jobs, as deep as `effort.py plan` says. Stop when `company.py save` says `enough` or `stop`.
 - Read `INDEX.md`, then only the files its row lists for the task. `brief` once per run when you need everything; never read the workbook or the sample letters.
 - Fan work out to the agents above so long reads (descriptions, forms) stay out of the main context.
 - Search with `jobsearch.py` (no browser); read descriptions only for candidates worth scoring (`show`).
@@ -168,6 +172,7 @@ Issues: one row per problem, `Owner` You/Claude, `State` Open/Fixed/Won't fix, w
 ## References
 
 - `references/interview.md`: setup interview, documents first, stories, target companies.
+- `references/effort.md`: the three effort levels, how one is chosen, the control points, and how to prepare approved jobs.
 - `references/sources.md`: search sources, the Companies sheet, scoring rubric, browser fallback.
 - `references/fields.md`: field extractor, field sorting, extra-field handling, ATS notes.
 - `references/browser.md`: choosing and driving Chrome, the desktop browser, Edge or Firefox.
