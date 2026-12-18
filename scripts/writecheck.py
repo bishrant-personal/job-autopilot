@@ -5,7 +5,7 @@ Deterministic, no network. Categories follow Wikipedia's "Signs of AI writing" g
 application-specific clichés. The person's own habits (quoted in profile/style.md, or listed
 on an "Allowed:" line there) are never flagged.
 
-    python writecheck.py <file or text> [--kind letter|answer|story|bullets] [--style path]
+    python writecheck.py <file or text> [--kind letter|answer|story|bullets|message] [--style path]
 
 Prints JSON: score (0-100), pass, findings [{rule, severity, text, line, fix}], stats.
 Pass = no high findings and score >= 85. Fix every high and medium finding, then re-run.
@@ -36,6 +36,9 @@ RULES = [
      "Replace the label with the thing they did."),
     ("flattery", "medium", r"\b(industry leader|world-class|renowned|esteemed|reputation for excellence|innovative company|cutting-edge company)\b|\byour company'?s mission resonates\b",
      "Name a concrete product, customer or problem instead."),
+    ("value-echo", "medium", r"\b(?:I|my|me)\b[^.\n]{0,60}\b(?:shares?|aligns? (?:\w+ )?with|aligned (?:\w+ )?with|fits?(?: \w+)? with|match(?:es)?|embod(?:y|ies)|live by|believe in) (?:your|the company'?s)(?: \w+){0,2} (?:values?|mission|culture|vision|principles)\b|"
+                             r"\byour(?: \w+){0,2} (?:values?|mission|culture|vision|principles) (?:\w+ )?(?:(?:aligns?|match(?:es)?) (?:\w+ )?(?:my|mine|me|with)|mirrors? my|speaks? to me|reflects? my)\b",
+     "Don't say the values match: tell something the person did that a reader with those values would respect."),
     ("self-praise", "medium", r"\b(strong|excellent|exceptional|outstanding|great|superb|solid) (\w+ )?(communication|interpersonal|organi[sz]ational|leadership|analytical|problem[- ]solving|design|creative|technical|writing|people) (skills|abilities|ability)\b|\bkeen eye for\b|\beye for detail\b|\bquick learner\b",
      "Nobody believes a label. Tell the moment that shows it, or cut it."),
     ("plea", "medium", r"\b(given the (chance|opportunity)|if given|I hope (you will|to be) consider(ed)?|please consider me|I would be (honou?red|grateful))\b",
@@ -71,7 +74,7 @@ TRIPLET = re.compile(r"\b(\w+(?:\s\w+)?), (\w+(?:\s\w+)?),? and (\w+(?:\s\w+)?)\
 EMOJI = re.compile("[" + chr(0x1F300) + "-" + chr(0x1FAFF) + chr(0x2600) + "-" + chr(0x27BF) + "]")
 MARKDOWN = re.compile(r"(^|\n)\s*(#{1,6}\s|[-*]\s|\d+\.\s)|\*\*[^*]+\*\*")
 SEVERITY_COST = {"high": 10, "medium": 5, "low": 2}
-LIMITS = {"letter": (150, 320), "answer": (5, 200), "story": (70, 200), "bullets": (10, 160)}
+LIMITS = {"letter": (150, 320), "answer": (5, 200), "story": (70, 200), "bullets": (10, 160), "message": (20, 130)}
 
 
 def allowances(style_path):
@@ -139,7 +142,7 @@ def reused_opening(text, path):
         return {" ".join(w[i:i + n]) for i in range(len(w) - n + 1)}
     mine = runs(paras[0])
     for other in sorted(f.parent.glob("*.md")):
-        if other == f or "followup" in other.name or other.stem.split("-")[:2] == f.stem.split("-")[:2]:
+        if other == f or re.search(r"-(followup|message|thanks)", other.name) or other.stem.split("-")[:2] == f.stem.split("-")[:2]:
             continue
         theirs = body_paragraphs(other.read_text(encoding="utf-8"))
         hit = mine & runs(theirs[0]) if theirs else None
@@ -173,7 +176,7 @@ def check(text, kind="letter", style=None, path=""):
         add("exclamation", "medium", "!", text.index("!"), "Remove exclamation marks.")
     for m in EMOJI.finditer(text):
         add("emoji", "high", m.group(0), m.start(), "Remove emoji.")
-    if kind in ("letter", "story", "answer"):
+    if kind in ("letter", "story", "answer", "message"):
         for m in MARKDOWN.finditer(text):
             add("markdown", "medium", m.group(0), m.start(), "Plain prose: no headings, bold or bullet lists here.")
 

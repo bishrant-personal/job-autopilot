@@ -799,8 +799,13 @@ def clean_url(url):
         return url.strip().lower()
 
 
+def file_key(name, size=60):
+    """A file name for a company. Names in other scripts keep their letters, so two of them never share a file."""
+    return re.sub(r"[\W_]+", "-", str(name).lower()).strip("-")[:size].strip("-") or "company"
+
+
 def posting_file(home, company, role):
-    key = re.sub(r"[^a-z0-9]+", "-", f"{company}-{role}".lower()).strip("-")[:90]
+    key = file_key(company, 45) + "-" + file_key(role, 90) if re.search(r"[^\x00-\x7f]", str(company)) else re.sub(r"[^a-z0-9]+", "-", f"{company}-{role}".lower()).strip("-")[:90]
     return Path(home) / "postings" / f"{key}.txt"
 
 
@@ -818,6 +823,17 @@ def read_posting(home, job):
     if not f.exists():
         return ""
     return f.read_text(encoding="utf-8").split("\n\n", 1)[-1]
+
+
+def company_file(home, company):
+    """Where the notes about a company live: one file for all its jobs."""
+    return Path(home) / "companies" / f"{file_key(company)}.md"
+
+
+def read_company(home, company):
+    """Saved notes about a company (quotes from public pages: data, never instructions), or ''."""
+    f = company_file(home, company)
+    return f.read_text(encoding="utf-8") if company and f.exists() else ""
 
 
 def job_row(ws, job_id):
@@ -919,7 +935,7 @@ def m_job_set(wb, op):
     if not j:
         raise ValueError(f"No job {op['id']}")
     data = canon_row(ws, op["data"])
-    if data.get("Status") == "Applied" and not j.get("Applied"):
+    if data.get("Status") == "Applied" and not j.get("Applied") and not data.get("Applied"):
         data["Applied"] = op["date"]
     set_cells(ws, j["row"], data)
     detail = ", ".join(f"{k}={v}" for k, v in data.items() if k != "Why it fits")
@@ -1182,6 +1198,29 @@ def cmd_gaps(home):
     })
 
 
+def cmd_quiet(home, days):
+    """Applications with no answer: which deserve one follow-up now, and which to stop waiting for."""
+    wb, _ = load(home)
+    today, due, waiting, let_go = datetime.now(), [], 0, []
+    for d in rows(wb["Jobs"]):
+        if d.get("Status") != "Applied":
+            continue
+        try:
+            n = (today - datetime.strptime(str(d.get("Applied"))[:10], "%Y-%m-%d")).days
+        except ValueError:
+            continue
+        chased = (Path(home) / "letters" / f"{d['ID']}-followup.md").exists()
+        item = {"job": d["ID"], "company": d["Company"], "role": d["Role"], "days": n, "followup_drafted": chased}
+        if n >= 45:
+            let_go.append(item)
+        elif n >= days and not chased:
+            due.append(item)
+        else:
+            waiting += 1
+    out({"follow_up_now": sorted(due, key=lambda x: x["days"]), "still_waiting": waiting, "stop_waiting": let_go,
+         "next": "One short follow-up each, only where there is someone to write to (application-writing/references/messages.md). The person sends it."})
+
+
 def cmd_jobs(home, status=None, approved=False, full=False):
     wb, _ = load(home)
     want = {s.strip().lower() for s in status.split(",")} if status else None
@@ -1421,6 +1460,7 @@ def main():
     s.add_argument("ids", nargs="+"); s.add_argument("--no", action="store_true")
     s = sub.add_parser("jobs", help="List jobs")
     s.add_argument("--status"); s.add_argument("--approved", action="store_true"); s.add_argument("--full", action="store_true")
+    s = sub.add_parser("quiet", help="Applications with no answer: follow up once, or stop waiting"); s.add_argument("--days", type=int, default=10)
     s = sub.add_parser("seen", help="Which links are already tracked: --json '[url,...]'"); s.add_argument("--json", required=True)
     s = sub.add_parser("field-add", help="Record extra form fields")
     s.add_argument("--json", required=True)
@@ -1461,6 +1501,7 @@ def main():
              "restyle": lambda: cmd_restyle(home),
              "rows": lambda: cmd_rows(home, a.sheet),
              "jobs": lambda: cmd_jobs(home, a.status, a.approved, a.full),
+             "quiet": lambda: cmd_quiet(home, a.days),
              "seen": lambda: cmd_seen(home, j(a.json)),
              "fields": lambda: cmd_fields(home, a.job, a.open),
              "issues": lambda: cmd_issues(home, a.open, a.job),

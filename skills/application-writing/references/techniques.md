@@ -114,6 +114,8 @@ Avoid opening sentences with "Additionally", "Moreover", "Furthermore", "In addi
 
 ## Tone by company type
 
+The company's own pages beat this table: `company.py show <ID>` ends with how they write. Use the table when there are no notes.
+
 | Type | Reader looks for | Tone | Typical length | Do | Avoid |
 |---|---|---|---|---|---|
 | Startup | Range, speed, ownership | Direct, informal, contractions fine | 150 to 250 words | Show things shipped end to end; name their product | Formality, long career histories |

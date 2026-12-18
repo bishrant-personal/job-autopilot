@@ -76,16 +76,16 @@ def prompt_for(spec):
     focus = f" Focus: {spec['focus']}." if spec.get("focus") else ""
     if spec["task"] == "hunt":
         src = f" Use --sources {spec['sources']}." if spec.get("sources") else ""
-        return (f"Use the job-autopilot skill and do what /job-autopilot:hunt does, steps 1-6 (search, score, shortlist, "
-                f"pre-scan, draft and check letters), with jobsearch.py run --limit {spec.get('limit', 30)}.{src}{focus} "
+        return (f"Use the job-autopilot skill and do what /job-autopilot:hunt does, steps 1-7 (search, score, shortlist, check that the jobs are real, "
+                f"pre-scan, research the companies, draft and check letters), with jobsearch.py run --limit {spec.get('limit', 30)}.{src}{focus} "
                 "Skip the browser steps (LinkedIn and browser pre-scans): record those jobs for the next attended session. "
                 f"Never submit anything. {common}")
     if spec["task"] == "digest":
         return ("Use the job-autopilot skill. Run tracker.py where, tracker.py brief, tracker.py fields --open and "
                 f"tracker.py issues --open, and write the status report. {common}")
     if spec["task"] == "followup":
-        return ("Use the job-autopilot skill. Find jobs with Status Applied whose Applied date is 10 or more days ago and "
-                "no newer note. For each, draft a short polite follow-up (application-writing skill, check loop) to "
+        return ("Use the job-autopilot skill. Run tracker.py quiet. For each job under follow_up_now that has someone to write to, draft one short "
+                "follow-up (application-writing skill, references/messages.md, check loop) to "
                 "letters/<ID>-followup.md and add a note on the job. Never send anything. " + common)
     return (f"Use the job-autopilot skill and do what /job-autopilot:apply does for APPROVED jobs only, in auto mode, at "
             f"most {spec.get('max_apply', 5)} submits this run and never above the daily cap.{focus} If the browser is "

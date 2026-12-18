@@ -24,7 +24,8 @@ One line:   what the reader should be able to repeat about this person tomorrow
 Moment:     the one true scene that proves it: what was wrong, the turn, what changed
 Need 1/2/3: the three things this role most needs (from the posting's must-haves, not the perks)
 Proof:      for each need, the strongest matching story / experience row / work item
-Hook:       one specific reason for this company (product, mission line, recent launch named in the posting or their site)
+Hook:       one specific reason for this company, from `company.py show <ID>`: something they value or are busy with that meets something the person did
+Tone:       how the company writes, and how far the person's own voice goes towards it
 Gap:        the biggest mismatch, and whether to address it (only if the posting makes it a must-have)
 Ask:        the close they use in their own letters
 ```
@@ -36,6 +37,7 @@ If a need has no proof, do not invent one: lead with the needs that do.
 | Read | When |
 |---|---|
 | `references/cover-letter.md` | any cover letter |
+| `references/messages.md` | a note to someone at the company, a follow-up, a thank-you after an interview |
 | `references/answers.md` | short answers to application questions, by question type |
 | `references/stories-and-bullets.md` | STAR+R stories, resume bullets |
 | `references/narrative.md` | shaping a story or letter arc: ABT, STAR+R, the turn, stakes, openings and endings |
@@ -52,6 +54,7 @@ Score 1 to 5 on each; anything under 4 gets one rewrite, then re-score:
 |---|---|
 | Specific | Names their real work, numbers and tools; would not fit another applicant |
 | Relevant | Every paragraph maps to a need in the posting |
+| Fits the company | One true link between what they value and what the person did, shown and not claimed; formality close to theirs |
 | Story | Something is at stake, the person makes a choice, something changes. A stranger could retell it after one read |
 | Convincing | Answers the reader's likeliest doubt, and lets the facts make the point without saying what they prove |
 | Voice | Matches `style.md`; reads like their samples, not like a template |

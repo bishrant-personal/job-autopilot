@@ -11,6 +11,18 @@ A letter convinces when it argues one thing. Settle these first; if one is blank
 
 Then write three different openings from the patterns below and keep the one that could not be sent anywhere else.
 
+## Fit the company
+
+Read `company.py show <ID>` (how it is made: `company-research.md`). Then:
+
+1. Find the one note that meets a true thing in the person's data. They write "we fix the file we opened, even when it isn't ours"; she redrew a menu file nobody had asked her to touch. That is the second half of the letter's argument.
+2. Tell the person's side and let the reader make the link. "I share your values", "your mission resonates" and "my work aligns with your culture" prove nothing, and `writecheck` flags them.
+3. Lean towards their tone: a casual company gets contractions and a shorter letter, a formal one full sentences and titles. Only as far as the person's own samples go.
+4. Their own phrase at most once, short, in quotation marks. Never their sentences as if they were the person's.
+5. No true link: write about the role's problem. Don't invent a shared passion.
+
+"I read your post" is a claim about the person. Write "Your post on X says...", and put the link in `open_questions` so they can read it before anyone asks them about it.
+
 ## What convinces, honestly
 
 | Move | How | Not |
@@ -57,7 +69,7 @@ The result-led opening only works with a real, tracker-backed number.
 
 ## "Why this company"
 
-Pull one concrete thing: a product, a customer group, a line from the mission, a technical problem named in the posting. Connect it to something the person cares about or has done. If nothing concrete is visible, use the role's problem instead of flattery. Never "your company's reputation", "industry leader", "innovative culture".
+Pull one concrete thing from the company notes or the posting: how they work, what they are busy with, a customer group, a technical problem. Connect it to something the person cares about or has done. If nothing concrete is visible, use the role's problem instead of flattery. Never "your company's reputation", "industry leader", "innovative culture".
 
 ## Close
 

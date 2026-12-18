@@ -49,7 +49,7 @@ Then run setup if they want to start now. Every later session starts by saying w
 
 ## 4. Requests to recognise later
 
-The `job-autopilot` skill handles plain requests ("find me jobs", "apply", "what needs me", "open my tracker", "why didn't it apply", "schedule a search every morning", "help"). Commands: `/job-autopilot:setup`, `hunt`, `apply`, `doctor`, `sheet`, `schedule`, `help`.
+The `job-autopilot` skill handles plain requests ("find me jobs", "apply", "what needs me", "open my tracker", "why didn't it apply", "schedule a search every morning", "I have an interview", "is this job real", "help"). Commands: `/job-autopilot:setup`, `hunt`, `apply`, `interview`, `improve`, `doctor`, `sheet`, `schedule`, `help`.
 
 ## 5. Optional extras (ask first, one line each)
 

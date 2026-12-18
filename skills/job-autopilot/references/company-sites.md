@@ -33,7 +33,7 @@ Tell the person once per run: "I'm opening a helper window for company sites. Le
 | `other` | Read `buttons`, `click` the one that leads to the application; at most three tries, then `shot`, then Issue `page-error` |
 
 3. `fill` returns `problems` (with the real options when none matched), `still_required`, and `new_questions` that appeared because of an answer. Deal with all three before moving on.
-4. `submit` returns `result`: `confirmed` → `Applied` with the confirmation text. `not sent` → fix and submit again. `captcha` → `wait`, then `submit` again if the form is still there. `unconfirmed` → `Unconfirmed`, never again.
+4. `submit` refuses a job that `postcheck.py` hasn't seen today, or found `closed`, `late` or `scam?`. Check it, or ask the person; `--person-said-apply` only when they named this job after hearing why. It returns `result`: `confirmed` → `Applied` with the confirmation text. `not sent` → fix and submit again. `captcha` → `wait`, then `submit` again if the form is still there. `unconfirmed` → `Unconfirmed`, never again.
 5. `stop` at the end of the run.
 
 ## Signing in for the person

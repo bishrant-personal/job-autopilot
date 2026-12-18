@@ -34,6 +34,7 @@ Needs Python 3.9+ with `openpyxl`, `playwright` and `keyring` (`python -m pip in
 | `/job-autopilot:hunt` | Searches company job boards and remote-job APIs by script (and LinkedIn/Indeed through JobSpy, or the browser), filters by your preferences, and scores the matches. It checks each application form for extra questions, drafts the letters and answers, and opens the tracker for your approval. |
 | `/job-autopilot:apply` | Shows what it will apply to, then applies to approved jobs one at a time, on company sites and LinkedIn, recording every answer and every problem. |
 | `/job-autopilot:improve` | Looks across the jobs you applied to and says what to work on: what your CV leaves out, what your portfolio doesn't show, which skills keep coming up. |
+| `/job-autopilot:interview` | Gets you ready for an interview: likely questions with your own true story for each, questions to ask them, and a practice round. |
 | `/job-autopilot:doctor` | Health check, then a walk-through of stuck applications and open issues with the fix for each. |
 | `/job-autopilot:sheet` | Opens the tracker on the Dashboard with a status line. |
 | `/job-autopilot:schedule` | Runs a search, a summary or follow-up drafts automatically at set times (app: Scheduled tasks; terminal: the computer's scheduler). |
@@ -63,6 +64,24 @@ Every hunt covers three groups, shown in the tracker's `Fit` column:
 - **Adjacent**: other titles with much the same work and requirements. A graphic designer also sees brand, visual and marketing designer jobs. Edit the list in Preferences.
 - **Stretch**: jobs where you miss some requirements, listed separately with what is missing. You decide whether to try.
 
+## Is the job real and still open?
+
+`postcheck.py` looks at every shortlisted job before anything is written, and again on the day it applies. It asks the company's own job board whether the job is still listed, looks for a passed deadline or words like "interviews are under way", and reads the posting for things real employers don't ask for: fees, bank details, cheques for equipment, chat-app-only contact. Closed jobs are dropped. Jobs that are probably near the end (interviewing, or over 45 days old and not on a live company board) and suspicious ones are held back with the reason, and you decide. The submit step refuses a job without a fresh check. It can't know about a company that is choosing someone and says so nowhere.
+
+## Fitting the company
+
+Before a letter is written, a `company-scout` reads what the company publishes: its site, values, careers page, blog, and what people on the team have written about their work. It saves 5 to 10 short notes in `companies/`, each with a quote and a link. `company.py` checks that every quote is really on that page and drops the ones that aren't.
+
+The letter uses one or two of those notes, where they meet something you have really done, and leans towards the company's tone without losing your voice. It won't say "I share your values". The checks flag that, along with company sentences pasted back, naming someone who was only looked up, and "I read your post" when you haven't.
+
+Only public, work-related pages are read. Robots.txt is respected, LinkedIn profiles are not read by script, and nothing about you is sent.
+
+`python tests/test_company.py` checks this and the job check against a fake company site.
+
+## When nobody answers
+
+After applying, it offers to draft a short message to someone at the company, and one follow-up after 10 days (`tracker.py quiet` keeps count). You send them. After 45 days it tells you to stop waiting.
+
 ## Applying on company sites
 
 `sitebrowser.py` opens a helper window (your Chrome or Edge with its own profile) and finds the way from any link to the form: LinkedIn redirects, cookie banners, Apply buttons, new tabs, "apply manually", embedded and multi-step forms. Then it fills, uploads and submits once.
@@ -84,6 +103,8 @@ tracker.xlsx      the Excel tracker
 profile/          personal.md, skills.md, experience.md, education.md, works.md, stories.md,
                   answers.md, preferences.md (generated from the tracker on every save)
                   understanding.md, context.md, style.md (written with you)
+companies/        what each company says about itself, with links
+interviews/       one prep page per interview
 docs/ letters/    your files, and one letter per job
 postings/         the text of each job, kept because postings close
 accounts.json     which job sites have an account (no passwords)
@@ -124,9 +145,10 @@ After every 5 applications (change it in Preferences), `growth.py` counts what t
 
 ## Parallel agents
 
-Hunting fans out to four agents that run at the same time:
+Hunting fans out to five agents that run at the same time:
 - `job-scout` scores candidates;
 - `form-scout` pre-scans application forms headless;
+- `company-scout` reads up on one company;
 - `letter-writer` drafts and checks a letter;
 - `draft-reviewer` reads each draft cold as a hiring manager would.
 
@@ -140,7 +162,7 @@ Submitting is never parallel: one browser, one job at a time.
 - If a submit was not confirmed, the job is marked **Unconfirmed** and is never resubmitted automatically.
 - Some boards, LinkedIn among them, restrict automated use in their terms. LinkedIn is used only in your own logged-in browser, at a low cap, and only if you say yes in setup. External applications go to the company's own site.
 - It never types identity numbers, bank or card details; you do that.
-- Everything stays on your machine. Your data leaves it only through the application forms you approved and as search keywords sent to job APIs.
+- Everything stays on your machine. Your data leaves it only through the application forms you approved and as search keywords sent to job APIs. Company research sends only the company's name.
 
 ## Prior art this borrows from
 

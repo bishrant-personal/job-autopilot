@@ -1,0 +1,44 @@
+# Company research
+
+So the letter fits the company as well as the role. Enough to write two true, specific sentences and to get the tone right; not a report.
+
+When: every shortlisted job that gets a letter or asks "why us", and before an interview. Once per company (`company.py need <IDs>` lists who is missing); notes stay good for 90 days. Scheduled runs can't search the web: read the company's own site only. Skip it for agencies hiding the employer's name: research the agency and you describe the wrong company.
+
+## What to look for
+
+| `about` | Look for | Ignore |
+|---|---|---|
+| `what` | What they make, for whom, in plain words | Slogans |
+| `value` | A value that costs them something ("we publish our failed tests") | "Integrity, innovation, excellence" with nothing behind it |
+| `culture` | How a week looks: writing or meetings, remote or not, who decides, how they review work | Perks, office photos |
+| `now` | What they are busy with: a launch, a new market, a rebuild. With a date, under a year old | Old news, share price |
+| `person` | Someone on the team or the hiring manager: what they published about the work | Anything private |
+| `tone` | How they write: plain or formal, dry or warm, long or short | |
+
+The best find is one where values, work and the posting meet: they say it, they do it, and this job needs it.
+
+## Saving
+
+`company.py save <JOB-ID> --json @file`:
+
+```json
+{"notes": [
+  {"about": "value", "point": "They fix files they didn't make.", "quote": "We fix the file we opened, even when it isn't ours", "url": "https://.../values"},
+  {"about": "now", "point": "Opening a second print room.", "quote": "...", "url": "...", "date": "2026-11"},
+  {"about": "person", "name": "Priya Example", "role": "head of design", "point": "Wrote why they print in two colours.", "quote": "...", "url": "..."}],
+ "tone": ["Short, dry sentences. Contractions. No exclamation marks."]}
+```
+
+5 to 10 notes. `point` is your words, `quote` is theirs, word for word, 40 words at most, from a page that `company.py read` has read. The script drops a note whose quote isn't on its page. A page only the browser can open: `read <ID> --url <url> --text @file`.
+
+## People
+
+Their professional, public work only: posts, talks, interviews, the team page. Two or three people at most, and something from the last two years. Nothing by the team: a founder's piece on how they work will do, or no person at all. One search for this is enough. Never personal accounts, family, age, photos, home town or anything they didn't publish about work. LinkedIn profiles are not read by script; in the person's own browser, only the people the posting names. Employee review sites: not a source for a letter.
+
+## Using it
+
+- Tone changes how formal and how long the letter is. The person's voice stays: `style.md` wins every conflict.
+- A value is shown, never claimed. Not "I share your value of craft" but the afternoon they redrew the files nobody would see.
+- One or two company details in a letter. More reads like homework.
+- No honest link between the person and what the company values: write about the role's problem instead.
+- If what they publish clashes with what the person wants (`understanding.md`, deal-breakers), tell the person in one line. It's their decision.

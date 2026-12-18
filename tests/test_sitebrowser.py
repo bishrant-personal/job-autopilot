@@ -158,6 +158,15 @@ def main():
         check("fills text, select, radio and custom dropdown", len(res.get("filled", [])) == 5, res)
         check("refuses the ID number", [p["field"] for p in res.get("problems", [])] == ["Social Security Number"], res)
         check("knows the resume is still missing", [x.split()[0] for x in res.get("still_required", [])] == ["Resume"], res)
+        check("not checked today: not sent, whatever is said", all("Not checked today" in site("submit", "--job", "JOB-0001", *x).get("error", "") for x in ((), ("--person-said-apply",))) and not POSTS)
+        run("postcheck.py", "JOB-0001", "JOB-0003", "JOB-0004")
+        memo = home / "cache" / "postcheck.json"
+        real = json.loads(memo.read_text(encoding="utf-8"))
+        for verdict in ("closed", "late", "scam?"):
+            memo.write_text(json.dumps({**real, "JOB-0001": {**real["JOB-0001"], "verdict": verdict}}), encoding="utf-8")
+            check(f"{verdict}: not sent", verdict in site("submit", "--job", "JOB-0001").get("error", "") and not POSTS)
+        check("unless the person names it", "still_required" in site("submit", "--job", "JOB-0001", "--person-said-apply"))
+        memo.write_text(json.dumps(real), encoding="utf-8")
         check("will not submit with gaps", "still_required" in site("submit", "--job", "JOB-0001"))
         check("uploads through a hidden box", site("upload", "--file", str(cv)).get("ok") is True)
         check("click cannot send", "submit --job" in site("click", "Submit application").get("error", ""))

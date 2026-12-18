@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """job-autopilot checks: fact check and personal-data check for anything that leaves the machine.
 
-    python checks.py facts   <file or text> [--job JOB-0001]
+    python checks.py facts   <file or text> [--job JOB-0001] [--said]   (--said: only lines starting with "> ")
     python checks.py privacy <file or text> [--kind letter|answer|field] [--label "Form question"]
     python checks.py audit                  # where personal data sits in the data folder, and risks
 
 Facts: every number, name, skill, credential and years-of-experience claim in a draft must be backed
-by the person's own data (tracker sheets + profile/*.md) or by the job posting itself.
+by the person's own data (tracker sheets + profile/*.md). The job posting and the saved company notes
+back facts about the company only.
 Privacy: flags identity numbers, bank and card data, secrets, protected characteristics and other
 people's contact details before they are put into a letter, an answer or a form field.
 Both print JSON and never send anything anywhere.
@@ -49,6 +50,31 @@ FAMILIAR = re.compile(r"\b(I(?:'ve| have)? (?:long |always |recently |often )?(?
                       r"(?: at| of| with)? (?:your|you)\b[^.\n]{0,40}|as (?:a|an) (?:long-?time |loyal |regular )?(?:customer|user|fan|reader) of (?:your|yours)\b[^.\n]{0,30})", re.I)
 
 
+# "I read your post": Claude read it. True only once the person has read it too.
+READ_IT = re.compile(r"\bI(?:'ve| have)? (?:just |recently |once )?(?:read|watched|came across|listened to|heard|saw|enjoyed|loved)\b[^.\n]{0,50}?(?<!job )\b"
+                     r"(?:posts?|articles?|talks?|interviews?|blogs?|podcasts?|videos?|essays?|newsletters?|handbook|case stud(?:y|ies)|write-?ups?)\b[^.\n]{0,40}", re.I)
+
+
+def plain_words(s):
+    return re.findall(r"[a-z0-9']+", s.replace("\u2019", "'").lower())
+
+
+def pasted(text, theirs, mine, n=8):
+    """Runs of n or more words copied from the posting or the company's pages, outside quotation marks."""
+    def grams(w):
+        return {tuple(w[i:i + n]) for i in range(len(w) - n + 1)}
+    source, own_words = grams(plain_words(theirs)), grams(plain_words(mine))
+    found, last = [], -n
+    toks = list(re.finditer(r"[A-Za-z0-9'\u2019]+", re.sub(r'["\u201c][^"\u201d\n]{3,300}["\u201d]', lambda m: "." * len(m.group(0)), text)))
+    words = [plain_words(t.group(0)) for t in toks]
+    for i in range(len(toks) - n + 1):
+        g = tuple(w[0] if w else "" for w in words[i:i + n])
+        if g in source and g not in own_words and i >= last + n:
+            found.append((toks[i].start(), toks[i + n - 1].end()))
+            last = i
+    return found
+
+
 def sentence_at(text, pos):
     start = max(text.rfind(x, 0, pos) for x in (". ", "! ", "? ", "\n")) + 1
     ends = [e for e in (text.find(x, pos) for x in (". ", "! ", "? ", "\n")) if e >= 0]
@@ -86,7 +112,7 @@ def job_context(wb, job_id, home):
         return ""
     for d in T.rows(wb["Jobs"]):
         if d.get("ID") == job_id:
-            text = " ".join(str(v) for v in d.values())
+            text = " ".join(str(v) for v in d.values()) + " " + T.read_company(home, d.get("Company", ""))
             saved = T.read_posting(home, d)
             if saved:
                 return text + " " + saved
@@ -198,6 +224,19 @@ def facts(home, text, job_id=None):
     for m in FAMILIAR.finditer(text):
         add("personal", m.group(0), bool(row.get("Company")) and str(row["Company"]).lower() in mine, "high", ctx_of(m),
             "Using or following the company is a fact about the person. Keep it only if they said so; add it to context.md first.", m.span())
+    for m in READ_IT.finditer(text):
+        told = any(re.search(r"\b(?:read|watched|listened)\b", ln) and str(row.get("Company") or "\0").lower() in ln for ln in mine.split("\n"))
+        add("personal", m.group(0), told, "medium", ctx_of(m),
+            "Say what it says, not that the person read it (\"Your post on X says...\"). Keep \"I read\" only once the person has read it: give them the link, then note it in context.md.", m.span())
+    notes = T.read_company(home, row.get("Company", ""))
+    posting = T.read_posting(home, row) if row else ""
+    for person, what in re.findall(r"^- \*\*(.+?)\*\*(.*)$", notes, re.M):
+        m = re.search(rf"\b{re.escape(person)}\b", text, re.I)
+        if m and person.lower() not in (posting + " " + known_text).lower():
+            add("person", person, False, "medium", ctx_of(m),
+                "This person was looked up, the posting does not name them. Keep the name only next to something they published; otherwise talk about the team.", m.span())
+    for a, b in pasted(text, posting + "\n" + notes, known_text):
+        add("pasted", text[a:b], False, "medium", text[max(0, a - 30):b + 30], "These are the company's own words. Say it in the person's words, or put a short phrase in quotation marks.", (a, b))
     seen = set()
     for m in CAP_SEQ.finditer(text):
         # "At Google" and "Your Brand Designer" start with an ordinary word: look at the name behind it.
@@ -372,13 +411,19 @@ def main():
     p.add_argument("--home")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("facts"); s.add_argument("target"); s.add_argument("--job")
+    s.add_argument("--said", action="store_true", help="interview prep page: check only the lines the person would say (\"> ...\")")
     s = sub.add_parser("privacy"); s.add_argument("target")
     s.add_argument("--kind", choices=["letter", "answer", "field"], default="letter"); s.add_argument("--label", default="")
     sub.add_parser("audit")
     a = p.parse_args()
     home = T.resolve_home(a.home)
     if a.cmd == "facts":
-        facts(home, read_target(a.target), a.job)
+        text = read_target(a.target)
+        if a.said:
+            text = "\n".join(m.strip() for m in re.findall(r"^\s*> ?(.+)$", text, re.M))
+            if not text:
+                T.out({"ok": False, "error": "No lines start with '> '. Put the lines the person would say on their own line like that."}, 1)
+        facts(home, text, a.job)
     elif a.cmd == "privacy":
         privacy(home, read_target(a.target), a.kind, a.label)
     else:

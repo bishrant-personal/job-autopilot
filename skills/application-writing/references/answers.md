@@ -14,7 +14,7 @@ Check the Answer Bank first; a confirmed answer to the same question (small word
 ## Patterns by question type
 
 **Why do you want to work here?**
-One concrete thing about the company (from the posting or their site) + why it matters to the person + what they would bring. 3-4 sentences. No flattery words.
+One concrete thing about the company (`company.py show <ID>`, else the posting) + why it matters to the person + what they would bring. 3-4 sentences. No flattery words.
 
 **Why are you a good fit / why should we hire you?**
 Top two needs from the posting, one proof each from the tracker, one line on how they work. Proof-first.

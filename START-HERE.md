@@ -39,6 +39,10 @@ Just say what you want, in your own words:
 |---|---|
 | "Find me jobs" | It searches for your role and similar ones, picks the best matches, drafts letters, and opens your tracker so you can approve. Jobs where you miss a requirement are shown separately, so you can decide to try anyway. |
 | "Apply to the ones I approved" | It goes to each company's site, signs in, fills in the form and sends it, one at a time. It tells you what needs you. |
+| "What is this company like?" | It reads what the company publishes and tells you what they care about, with links. Your letters use it, so they fit the company as well as the job. |
+| "Is this job real?" | It checks that the company still lists the job, that it isn't already near the end, and that it isn't a scam. It does this for every job it finds, and again right before applying. |
+| "Nobody is replying" | It shows which applications deserve one follow-up, writes it for you to send, and tells you which to let go. |
+| "I have an interview on Friday" | It gives you likely questions, your own story for each, good questions to ask, and a practice round. |
 | "What should I improve?" | It looks at the jobs you applied to and tells you what to add to your CV, what your portfolio is missing, and which skills keep coming up. It also does this by itself after every 5 applications. |
 | "What needs me?" | A short list of questions only you can answer, and anything that got stuck. |
 | "Open my job tracker" | Opens the Excel file. |
@@ -59,6 +63,7 @@ Automatic runs search, shortlist and draft. They only submit applications if you
 
 - Make things up about you. If it doesn't know, it asks.
 - Apply to a job you didn't approve.
+- Message anyone for you. It writes the message, you send it.
 - Pay for anything. If a site asks for money, it stops and tells you.
 - Type ID numbers or bank details. You do those.
 - See your passwords. They stay in your computer's own keychain.

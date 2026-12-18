@@ -54,6 +54,8 @@ Tell the person at the end of the run, grouped: "3 need you: ..." with the next 
 
 | Type | Symptom | Do | Status / owner |
 |---|---|---|---|
+| posting-closed | `submit` says closed, or the reply says the role was filled | Don't send. A reply "we'll keep you in mind": note it with the date, it is a contact worth writing to later | Closed |
+| (none) | `submit` says late | Tell the person why; send only if they name the job | Ready, held back |
 | submit-unconfirmed | Clicked submit, no "thank you" / confirmation text | Wait a few seconds and read the page again once. Still nothing: do NOT click again | Unconfirmed, Owner You ("check your email for a confirmation") |
 | duplicate | "You have already applied" | It went through earlier | Applied, note "already applied" |
 | fact-check | `checks.py facts` lists a number, name, skill, credential or years claim not in the tracker | Remove it or ask the person to confirm and add the fact to Experience/Stories | Fix before submit, no issue |

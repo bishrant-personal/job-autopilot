@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adjacent as ADJ  # noqa: E402
 import tracker as T  # noqa: E402
 
-UA = "job-autopilot/0.5 (personal job search; +https://github.com/)"
+UA = "job-autopilot/0.7 (personal job search; +https://github.com/)"
 DESC_LIMIT = 8000  # requirements often sit near the end of a posting
 STOP = {"senior", "sr", "junior", "jr", "lead", "staff", "principal", "head", "of", "and", "the", "a",
         "i", "ii", "iii", "mid", "level", "remote", "&", "-", "/", "for", "in"}
@@ -57,10 +57,15 @@ def http_json(url, body=None, ttl_hours=6, cache_dir=None, headers=None):
     return data
 
 
-def http_text(url):
+def http_page(url):
+    """(text, the address it ended on after redirects)"""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode("utf-8", "replace")
+        return r.read().decode("utf-8", "replace"), r.geturl()
+
+
+def http_text(url):
+    return http_page(url)[0]
 
 
 def plain(s):
@@ -250,6 +255,8 @@ ATS_FETCH = {"greenhouse": ats_greenhouse, "lever": ats_lever, "ashby": ats_ashb
              "recruitee": ats_recruitee, "smartrecruiters": ats_smartrecruiters,
              "breezy": ats_breezy, "personio": ats_personio}
 
+BOARD_LIMIT = {"smartrecruiters": 100}  # only the first page is read: a job missing from a full page may still be open
+
 DETECT = [
     ("greenhouse", r"greenhouse\.io/(?:embed/job_board(?:/js)?\?for=|v1/boards/)?([A-Za-z0-9_-]+)"),
     ("lever", r"jobs(?:\.eu)?\.lever\.co/([A-Za-z0-9_.-]+)"),
@@ -353,19 +360,33 @@ def is_challenge(raw, text=None):
 JOBLINK = re.compile(r"/jobs?/|/careers?/|/positions?/|/openings?/|/vacanc|/requisition|/posting|"
                      r"greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|recruitee\.com|"
                      r"smartrecruiters\.com|myworkdayjobs\.com|breezy\.hr|personio\.|/apply", re.I)
-AGGREGATORS = re.compile(r"linkedin\.|indeed\.|glassdoor\.|ziprecruiter\.|remotive\.|remoteok\.|himalayas\.|"
-                         r"arbeitnow\.|naukri\.|bayt\.|seek\.|wellfound\.|google\.", re.I)
+AGGREGATORS = re.compile(r"(?:^|[./@])(?:linkedin|indeed|glassdoor|ziprecruiter|remotive|remoteok|himalayas|arbeitnow|naukri|bayt|seek|wellfound|google|"
+                         r"weworkremotely|builtin\w*|jobicy|workingnomads|dice|monster|careerbuilder|simplyhired|jooble|adzuna|talent|flexjobs|otta|"
+                         r"welcometothejungle|jobstreet|foundit|stepstone|totaljobs|reed|merojob|jobsnepal|kumarijob|jobgether|remote|jobspresso|dribbble|behance)\.", re.I)
+
+
+ROBOTS = {}  # site -> its rules, read once per run
 
 
 def robots_allows(url):
+    """The site's robots.txt, asked for under our own name: many sites answer Python's default name with 403,
+    which the standard parser reads as "everything is forbidden"."""
     from urllib import robotparser
     try:
         parts = urllib.parse.urlsplit(url)
-        rp = robotparser.RobotFileParser(f"{parts.scheme}://{parts.netloc}/robots.txt")
-        rp.read()
-        return rp.can_fetch(UA, url)
-    except Exception:
-        return True  # no robots.txt or unreachable: allowed
+    except ValueError:
+        return True  # not an address: reading it fails by itself
+    site = f"{parts.scheme}://{parts.netloc}"
+    if site not in ROBOTS:
+        rp = robotparser.RobotFileParser(site + "/robots.txt")
+        try:
+            rp.parse(http_text(site + "/robots.txt").splitlines())
+        except urllib.error.HTTPError as e:
+            rp.disallow_all, rp.allow_all = e.code in (401, 403), e.code not in (401, 403)
+        except Exception:
+            rp.allow_all = True  # no robots.txt or unreachable: allowed
+        ROBOTS[site] = rp
+    return ROBOTS[site].can_fetch(UA, url)
 
 
 def readable(html_text):
@@ -407,7 +428,7 @@ def job_links(html_text, base):
     return links[:80]
 
 
-def fetch_page(url, render="auto", chars=6000, wait_ms=2500):
+def fetch_page(url, render="auto", chars=6000, wait_ms=2500, keep_raw=False):
     """Read a page as text. Plain HTTP first; Playwright (headless Chromium) only when the page
     needs JavaScript. Stops at bot checks and robots.txt refusals: those go to the person's browser."""
     res = {"url": url, "via": "http"}
@@ -416,7 +437,7 @@ def fetch_page(url, render="auto", chars=6000, wait_ms=2500):
                 "next": "Open it in the person's browser instead (browser.md)."}
     raw, status = "", None
     try:
-        raw = http_text(url)
+        raw, res["final_url"] = http_page(url)
     except urllib.error.HTTPError as e:
         status = e.code
         try:
@@ -443,7 +464,7 @@ def fetch_page(url, render="auto", chars=6000, wait_ms=2500):
                     page = browser.new_page(user_agent=UA)
                     resp = page.goto(url, wait_until="domcontentloaded", timeout=30000)
                     page.wait_for_timeout(wait_ms)
-                    raw = page.content()
+                    raw, res["final_url"] = page.content(), page.url
                     status = resp.status if resp else status
                     text = readable(f"<body>{html.escape(page.inner_text('body'))}</body>")
                     browser.close()
@@ -454,7 +475,7 @@ def fetch_page(url, render="auto", chars=6000, wait_ms=2500):
             except Exception as e:
                 res["render_error"] = str(e)[:160]
     return {**res, "status": status, "ats": ats_in_html(url, raw), "job_links": job_links(raw, url),
-            "text_untrusted": text[:chars], "chars_total": len(text)}
+            "text_untrusted": text[:chars], "chars_total": len(text), **({"raw": raw} if keep_raw else {})}
 
 LI_MODE = {"remote": "2", "hybrid": "3", "onsite": "1", "on-site": "1"}
 LI_LEVEL = {"intern": "1", "entry": "2", "junior": "2", "associate": "3", "mid": "4", "senior": "4",

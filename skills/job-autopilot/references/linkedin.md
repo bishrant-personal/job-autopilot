@@ -36,6 +36,7 @@ Navigate to the card's `link`, run `linkedin_page.js` again. `job.apply` is one 
 | `external` | Resolve the real destination (section 3), then treat it as a company-site job. |
 | `easy-apply` | Score it like any job. Apply later through section 4. |
 | `closed` | Skip. |
+| any, with `posted_text` over a month or "Reposted" | Put the date in `Posted`. It may be at its last stage: resolve it to the company's own posting, then `postcheck.py` decides. `applicants` over 200 goes in Notes |
 | `already-applied` | `job-add` with Status `Applied` and a note, so the tracker knows. |
 | `unknown` | Take one screenshot; if the button is still unclear, record `Needs you`. |
 
@@ -59,7 +60,7 @@ From here the job follows the normal flow: `form-scout` agents pre-scan its form
 
 Only for approved jobs, inside `/job-autopilot:apply`, one at a time:
 
-1. Open the job, click **Easy Apply**. The modal has steps (contact, resume, questions, review).
+1. Open the job and read it with `linkedin_page.js`: `closed` → `Closed`, never apply from an old tab. `postcheck.py` said `late` → only if the person named it. Then click **Easy Apply**. The modal has steps (contact, resume, questions, review).
 2. Each step: run `scripts/extract_fields.js` on the modal. Fill from the tracker exactly as for any form. Resume: choose the uploaded file whose name matches Documents; upload the current resume if none matches.
 3. Questions LinkedIn asks often, answered from the Answer Bank when a confirmed entry exists:
    - "How many years of experience do you have with X?": numeric; from Answer Bank `Years with <skill>` rows or Experience. Missing: `Needs you`, never a guess.

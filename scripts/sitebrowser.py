@@ -36,6 +36,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import accounts as A  # noqa: E402
 import jobsearch as S  # noqa: E402
+import postcheck  # noqa: E402
 import tracker as T  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -671,6 +672,12 @@ def cmd_submit(site, a):
         return {"error": f"{jid} is not approved. Only approved jobs are sent."}
     if j.get("Status") in ("Applied", "Unconfirmed", "Closed", "Skipped", "Rejected", "Interview", "Offer"):
         return {"error": f"{jid} is {j['Status']}. Not sending."}
+    real = postcheck.last(site.home, j)
+    if not real or (real["verdict"] in postcheck.STOP and not a.person_said_apply):
+        if not real:
+            return {"error": f"Not checked today: is {jid} still open?", "fix": f"postcheck.py {jid}, then submit again. The form stays as it is."}
+        return {"error": f"Not sending {jid}: {real['verdict']}", "reasons": real["reasons"],
+                "fix": "closed: set Closed. late or scam?: tell the person why. Only if they name this job and still want it: --person-said-apply"}
     cap = int(digits(site.prefs.get("Daily apply cap") or "") or 15)
     if today >= cap:
         return {"error": f"Daily cap reached ({today} of {cap}). Continue tomorrow."}
@@ -741,6 +748,7 @@ def main():
     s = sub.add_parser("wait"); s.add_argument("--timeout", type=int, default=180)
     s = sub.add_parser("submit"); s.add_argument("--job", required=True)
     s.add_argument("--confirmed", action="store_true"); s.add_argument("--person-said-retry", action="store_true")
+    s.add_argument("--person-said-apply", action="store_true", help="The person was told the job looks closed, late or odd and named it anyway")
     a = p.parse_args()
     home = T.resolve_home(a.home)
     try:

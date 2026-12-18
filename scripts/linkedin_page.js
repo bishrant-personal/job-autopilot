@@ -64,12 +64,16 @@
     const top = document.querySelector('.job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, h1');
     const comp = document.querySelector('.job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name');
     const desc = document.querySelector('#job-details, .jobs-description__content, .jobs-box__html-content');
+    // "Reposted 3 weeks ago · Over 200 applicants" sits just after the title.
+    const t0 = clean(top?.innerText), flat = clean(body), near = flat.slice(Math.max(0, flat.indexOf(t0)), Math.max(0, flat.indexOf(t0)) + 900);
     out.kind = out.kind || 'job';
     out.job = {
       id: viewId,
       title: clean(top?.innerText),
       company: clean(comp?.innerText),
       apply: closed ? 'closed' : applied ? 'already-applied' : easy ? 'easy-apply' : ext ? 'external' : 'unknown',
+      posted_text: (near.match(/(Reposted|Posted)?\s*\d+ (minute|hour|day|week|month)s? ago/i) || [''])[0].trim(),
+      applicants: (near.match(/(over |first )?[\d,]+ (applicants|people clicked apply)/i) || [''])[0],
       external_href: ext?.href ? unwrap(ext.href) : '',
       hiring_team: [...document.querySelectorAll('.hirer-card__hirer-information strong, .jobs-poster__name')].map(e => clean(e.innerText)).slice(0, 3),
       description_untrusted: clean(desc?.innerText).slice(0, 6000),
