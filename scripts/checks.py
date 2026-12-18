@@ -38,6 +38,22 @@ September October November December Mr Ms Mrs Dr Team Hiring Manager Recruiter H
 Remote Hybrid Senior Junior Lead Staff Principal Head Director Manager Engineer Designer Product Data
 English""".split())
 
+# A sentence about the applicant, and the ways a sentence can mention something without claiming it.
+MINE = re.compile(r"\b(I|I'm|I've|I'd|my|we|our|me)\b")
+NOT_A_CLAIM = re.compile(r"\b(haven'?t|have not|hadn'?t|don'?t|do not|never|not yet|no experience|new to|learning|learn|would|could|can|want to|"
+                         r"I'd|I'll|will|hope to|like to|instead of|rather than|asks? for|asking for|posting|advert|ad says)\b", re.I)
+LEADING = re.compile(r"\bI(?:'ve| have| also)? (led|managed|headed|directed|founded|owned|oversaw|supervised|mentored|launched)\b", re.I)
+LEAD_STEMS = {"led": "led|lead", "managed": "manag", "headed": "head", "directed": "direct", "founded": "found", "owned": "own", "oversaw": "overs",
+              "supervised": "supervis", "mentored": "mentor", "launched": "launch"}
+FAMILIAR = re.compile(r"\b(I(?:'ve| have)? (?:long |always |recently |often )?(?:admired|followed|loved|been following|been a (?:fan|customer|user)|use|used|shop|shopped|eat|eaten)"
+                      r"(?: at| of| with)? (?:your|you)\b[^.\n]{0,40}|as (?:a|an) (?:long-?time |loyal |regular )?(?:customer|user|fan|reader) of (?:your|yours)\b[^.\n]{0,30})", re.I)
+
+
+def sentence_at(text, pos):
+    start = max(text.rfind(x, 0, pos) for x in (". ", "! ", "? ", "\n")) + 1
+    ends = [e for e in (text.find(x, pos) for x in (". ", "! ", "? ", "\n")) if e >= 0]
+    return text[start:min(ends) + 1 if ends else len(text)].strip()
+
 
 def read_target(t):
     p = Path(t)
@@ -71,6 +87,9 @@ def job_context(wb, job_id, home):
     for d in T.rows(wb["Jobs"]):
         if d.get("ID") == job_id:
             text = " ".join(str(v) for v in d.values())
+            saved = T.read_posting(home, d)
+            if saved:
+                return text + " " + saved
             cand = Path(home) / "cache" / "candidates-latest.json"
             if cand.exists():
                 try:
@@ -107,8 +126,16 @@ def facts(home, text, job_id=None):
     wb, _ = T.load(home)
     known_text, style = corpus(home, wb)
     job = job_context(wb, job_id, home)
-    lower_known = (known_text + " " + job).lower()
-    known_nums = {num_core(m.group(1)) for m in NUM.finditer(known_text + " " + job)}
+    # What is true of the person comes only from their own data. The posting may back facts about the company,
+    # never "I have used X": a skill, degree or number that only the posting mentions is borrowed, not proven.
+    mine, lower_known = known_text.lower(), (known_text + " " + job).lower()
+    my_nums = {num_core(m.group(1)) for m in NUM.finditer(known_text)}
+    known_nums = my_nums | {num_core(m.group(1)) for m in NUM.finditer(job)}
+    BORROWED = "Only the posting says this, not the person's data. Remove it, or ask the person and add it to their data first."
+
+    def borrowed(pos):
+        s = sentence_at(text, pos)
+        return bool(MINE.search(s)) and not NOT_A_CLAIM.search(s) and not re.search(r"\byours?\b(?:\W+\w+){0,4}\W*$", text[max(0, pos - 45):pos], re.I)
     claims, flagged = [], []
 
     def add(kind, claim, ok, sev, ctx, fix, span=None):
@@ -133,11 +160,15 @@ def facts(home, text, job_id=None):
             continue
         if len(core) == 4 and core.startswith(("19", "20")) and core in known_nums:
             continue
+        if core in known_nums and core not in my_nums and borrowed(m.start(1)):
+            add("number", m.group(1), False, "high", ctx_of(m), BORROWED, m.span(1))
+            continue
         add("number", m.group(1), core in known_nums, "high", ctx_of(m),
             "Use the exact figure from the tracker, or add the fact to Experience/Works/Stories first.", m.span(1))
     for m in CRED.finditer(text):
         term = m.group(1)
-        ok = re.sub(r"'s$|\.", "", term.lower()) in lower_known.replace(".", "")
+        ok = re.sub(r"'s$|\.", "", term.lower()) in (mine if MINE.search(sentence_at(text, m.start())) else lower_known).replace(".", "")
+        ok = ok or bool(NOT_A_CLAIM.search(sentence_at(text, m.start())))
         if term.lower() in ("certified", "certification", "certificate") and not ok:
             nxt = re.match(r"[\s\w]{0,30}", text[m.end():]).group(0)
             ok = any(w.lower() in lower_known for w in re.findall(r"[A-Z][A-Za-z]+", nxt))
@@ -151,21 +182,45 @@ def facts(home, text, job_id=None):
                 continue
             key = words[-1].lower() if len(words) > 1 and words[0].lower() in ("a", "an", "the", "my") else item.lower()
             pos = text.find(item, m.start(1))
-            add("skill", item, key in lower_known, "medium", ctx_of(m),
+            if key not in mine and key in lower_known:
+                if borrowed(max(pos, 0)):
+                    add("skill", item, False, "high", ctx_of(m), BORROWED, (pos, pos + len(item)) if pos >= 0 else None)
+                continue
+            add("skill", item, key in mine, "medium", ctx_of(m),
                 "Only claim skills and tools listed in Profile (Top skills, Tools), Experience or Works.",
                 (pos, pos + len(item)) if pos >= 0 else None)
+    for m in LEADING.finditer(text):
+        verb = m.group(1).lower()
+        add("strength", m.group(0), bool(re.search(rf"\b({LEAD_STEMS[verb]})", mine)), "medium", ctx_of(m),
+            "Nothing in the person's data says they did this at that level. Use the word their data uses (helped, designed, ran).", m.span())
+    row = next((d for d in T.rows(wb["Jobs"]) if d.get("ID") == job_id), {})
+    employer = set(re.findall(r"\w+", f"{row.get('Company', '')} {row.get('Role', '')}".lower()))
+    for m in FAMILIAR.finditer(text):
+        add("personal", m.group(0), bool(row.get("Company")) and str(row["Company"]).lower() in mine, "high", ctx_of(m),
+            "Using or following the company is a fact about the person. Keep it only if they said so; add it to context.md first.", m.span())
     seen = set()
     for m in CAP_SEQ.finditer(text):
-        name = m.group(1).strip(" .'")
-        first = name.split()[0]
-        at_start = m.start() == 0 or text[max(0, m.start() - 2):m.start()].strip() in (".", "!", "?", "", ":")
-        if name in seen or first in COMMON_CAPS or (at_start and len(name.split()) == 1) or len(name) < 3:
+        # "At Google" and "Your Brand Designer" start with an ordinary word: look at the name behind it.
+        name, at = m.group(1), m.start(1)
+        while name.split() and name.split()[0] in COMMON_CAPS | {"Your", "You"}:
+            cut = re.match(r"\S+\s*", name).end()
+            name, at = name[cut:], at + cut
+        name = name.strip(" .'")
+        if not name:
+            continue
+        span = (at, at + len(name))
+        at_start = at == m.start(1) and ( m.start() == 0 or text[max(0, m.start() - 2):m.start()].strip() in (".", "!", "?", "", ":"))
+        if name in seen or (at_start and len(name.split()) == 1) or len(name) < 3:
             continue
         seen.add(name)
+        if name.lower() in lower_known and name.lower() not in mine and not set(re.findall(r"\w+", name.lower())) & employer and \
+                re.search(r"\b(in|with|using|via|on|know|used|learned)\s+(?:\w+(?:,| and)\s+)*$", text[max(0, at - 40):at], re.I) and borrowed(at):
+            add("tool", name, False, "high", ctx_of(m), BORROWED, span)
+            continue
         if name.lower() in lower_known or name.lower() in style.lower():
             continue
         add("name", name, False, "medium", ctx_of(m),
-            "A company, product, school or person not in the tracker or the posting. Check it, or remove it.", m.span(1))
+            "A company, product, school or person not in the tracker or the posting. Check it, or remove it.", span)
     for m in ABSOLUTE.finditer(text):
         add("absolute", m.group(0), False, "low", ctx_of(m), "Absolute claims invite doubt. Keep only if the tracker proves it.")
     bad = [c for c in claims if not c["supported"]]

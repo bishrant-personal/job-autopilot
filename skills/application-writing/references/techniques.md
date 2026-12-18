@@ -144,7 +144,7 @@ One pass, one target. Order matters: do not polish sentences you are about to cu
 3. **Cut pass (aim for minus 20%).** Count words before and after. Remove throat-clearing openers, restated points, hedges ("I think", "quite", "very"), every phrase from the concision table, and any sentence that would fit another applicant's letter.
 4. **Voice pass.** Read one of the person's samples, then the draft. Match `style.md`: sentence length, contractions, openings, sign-off, spelling variant, formality. Swap any word they would not use.
 5. **AI-tell pass.** Run `python ${CLAUDE_PLUGIN_ROOT}/scripts/writecheck.py <file>` and fix every flag: banned words, dashes, connector openers, lists of three, mirrored sentence pairs. See `voice-and-ai-tells.md`.
-6. **Fact pass.** Run `python ${CLAUDE_PLUGIN_ROOT}/scripts/tracker.py factcheck <file>`. Every number, employer, title, date, tool and skill must be in the tracker. Remove anything unsupported, or confirm it with the person.
+6. **Fact pass.** Run `python ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py facts <file> --job <ID>`. Every number, employer, title, date, tool and skill the person claims must be in their own data; the posting saying it is not enough. Remove anything unsupported, or confirm it with the person.
 7. **Read-aloud pass.** Read at speaking pace. Fix stumbles, breathless sentences, repeated words and typos. Check the company name, role title and hiring manager against the posting.
 
 If the read-aloud pass changes wording, rerun passes 5 and 6.
@@ -154,7 +154,7 @@ If the read-aloud pass changes wording, rerun passes 5 and 6.
 - [ ] The first sentence is specific to this company and role and could not go in another letter.
 - [ ] Each body paragraph answers one need from the posting, with one story or fact as proof.
 - [ ] The person is the subject of the action verbs; "we" appears only for shared results.
-- [ ] `tracker.py factcheck` passes: every number, tool, title and date is in the tracker.
+- [ ] `checks.py facts` passes: every number, tool, title and date is in the tracker.
 - [ ] `writecheck.py` reports no flags.
 - [ ] The posting's key terms appear for skills the person has; no posting sentence is copied.
 - [ ] Length is on target (letter 180 to 300 words, or the field limit) after the 20% cut.

@@ -9,16 +9,19 @@ Recruiters skim. A hiring manager reads the first two lines, then looks for proo
 
 ## The four rules
 
-1. **Proof over adjectives.** Never "passionate, results-driven team player". Always a real thing they did, at a real scale, with a real result, taken from the tracker (Experience, Works, Stories). No proof in the tracker, no claim.
+1. **Proof over adjectives.** Never "passionate, results-driven team player". Always a real thing they did, at a real scale, with a real result, taken from the tracker (Experience, Works, Stories). No proof in the tracker, no claim. The posting is proof of what *they* want, never of what the person has done.
 2. **Their words, not ours.** Follow `profile/style.md`: sentence length, openings, sign-off, contractions, spelling variant. If a sentence could appear in anyone's letter, rewrite or cut it.
 3. **Mirror the posting, do not copy it.** Use the posting's key nouns for the skills it asks for (ATS keyword match, and it shows you read it), but never paste its sentences back.
 4. **Short.** Cover letter 180 to 300 words unless the style guide says otherwise. Short answers: the field's size decides. Cut anything that does not add proof or a reason.
 
 ## Before writing anything
 
-Gather, from `tracker.py brief` and the posting, a five-line plan (keep it in your head, do not print it):
+Gather, from `tracker.py brief` and the posting, a short plan (keep it in your head, do not print it):
 
 ```
+Problem:    what goes wrong for them if this job stays empty, in one line
+One line:   what the reader should be able to repeat about this person tomorrow
+Moment:     the one true scene that proves it: what was wrong, the turn, what changed
 Need 1/2/3: the three things this role most needs (from the posting's must-haves, not the perks)
 Proof:      for each need, the strongest matching story / experience row / work item
 Hook:       one specific reason for this company (product, mission line, recent launch named in the posting or their site)
@@ -49,6 +52,8 @@ Score 1 to 5 on each; anything under 4 gets one rewrite, then re-score:
 |---|---|
 | Specific | Names their real work, numbers and tools; would not fit another applicant |
 | Relevant | Every paragraph maps to a need in the posting |
+| Story | Something is at stake, the person makes a choice, something changes. A stranger could retell it after one read |
+| Convincing | Answers the reader's likeliest doubt, and lets the facts make the point without saying what they prove |
 | Voice | Matches `style.md`; reads like their samples, not like a template |
 | Truth | `checks.py facts` passes; no number, skill, name, credential or years claim missing from the tracker |
 | Human | `writecheck.py` passes (score 85+, no high findings) and it reads like their samples |

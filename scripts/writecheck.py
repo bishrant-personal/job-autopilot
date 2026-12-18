@@ -36,6 +36,10 @@ RULES = [
      "Replace the label with the thing they did."),
     ("flattery", "medium", r"\b(industry leader|world-class|renowned|esteemed|reputation for excellence|innovative company|cutting-edge company)\b|\byour company'?s mission resonates\b",
      "Name a concrete product, customer or problem instead."),
+    ("self-praise", "medium", r"\b(strong|excellent|exceptional|outstanding|great|superb|solid) (\w+ )?(communication|interpersonal|organi[sz]ational|leadership|analytical|problem[- ]solving|design|creative|technical|writing|people) (skills|abilities|ability)\b|\bkeen eye for\b|\beye for detail\b|\bquick learner\b",
+     "Nobody believes a label. Tell the moment that shows it, or cut it."),
+    ("plea", "medium", r"\b(given the (chance|opportunity)|if given|I hope (you will|to be) consider(ed)?|please consider me|I would be (honou?red|grateful))\b",
+     "Offer something instead: the piece of work you would start with or show them."),
     # AI vocabulary
     ("ai-word", "medium", r"\b(delve|delves|delving|tapestry|testament|underscores?|underscoring|pivotal|crucial|intricate|intricacies|interplay|foster(s|ing|ed)?|garner(s|ed)?|showcas(e|es|ing|ed)|vibrant|enhanc(e|es|ing|ed)|leverag(e|es|ing|ed)|synerg(y|ies)|seamless(ly)?|robust|holistic|dynamic|cutting-edge|innovative|spearhead(ed|ing)?|elevat(e|es|ing|ed)|empower(s|ing|ed)?|unlock(s|ing|ed)?|harness(es|ing|ed)?|realm|embark(ed|ing)?|resonat(e|es|ed)|invaluable|meticulous(ly)?|paramount|multifaceted|ever-evolving|game-chang(er|ing)|transformative|streamlin(e|ed|ing))\b",
      "Use a plain verb or the concrete thing."),
@@ -92,7 +96,60 @@ def sentences(text):
     return [x for x in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", body) if len(x.split()) >= 2]
 
 
-def check(text, kind="letter", style=None):
+TURN = re.compile(r"\b(but|so|because|instead|until|then|though|although|yet|after|once|when|rather than|turned out|since)\b", re.I)
+
+
+def body_paragraphs(text):
+    """Paragraphs of the letter itself, without greeting and sign-off."""
+    return [p.strip() for p in re.split(r"\n\s*\n", text) if len(p.split()) >= 10]
+
+
+def story_findings(text):
+    """What makes a letter forgettable even when every sentence is clean."""
+    paras, found = body_paragraphs(text), []
+    if not paras:
+        return found
+
+    def add(rule, sev, quote, fix):
+        found.append({"rule": rule, "severity": sev, "text": quote[:80], "line": line_of(text, max(0, text.find(quote[:30]))), "fix": fix})
+    first = paras[0]
+    concrete = re.search(r"\d|\byou(r|'re)?\b", first, re.I) or re.search(r"(?<=[a-z,;] )[A-Z][a-z]{2,}", first)
+    if not concrete:
+        add("vague-opening", "medium", first, "The first paragraph could open any letter. Put in something only this job or this person has: their problem, a place, a number, a moment.")
+    if not re.search(r"\byou(r|rs|'re|'ve)?\b", text, re.I):
+        add("reader-missing", "medium", first, "The letter never speaks to the reader. Tie the proof to a problem in their posting.")
+    if not any(TURN.search(p) and re.search(r"\bI\b", p) for p in paras):
+        add("no-turn", "medium", paras[min(1, len(paras) - 1)], "Nothing changes in this letter: it lists. Tell one story with a problem, what the person noticed or decided, and what happened.")
+    for p in paras:
+        starts = re.findall(r"(?:^|[.!?]\s+)I(?:'ve| have| also)? \w+(?:ed|t|n|d|e)\b", p)
+        if len(starts) >= 4 and len(starts) >= 0.8 * len(sentences(p)):
+            add("resume-in-prose", "medium", p, "Four or more 'I did' sentences in a row read like a resume. Keep the one that matters and tell how it went.")
+    return found
+
+
+def reused_opening(text, path):
+    """The same opening sent to another company is the quickest way to look generic."""
+    f = Path(path)
+    paras = body_paragraphs(text)
+    if not paras or not f.exists() or f.parent.name != "letters":
+        return []
+
+    def runs(s, n=9):
+        w = re.findall(r"[a-z0-9']+", s.lower())
+        return {" ".join(w[i:i + n]) for i in range(len(w) - n + 1)}
+    mine = runs(paras[0])
+    for other in sorted(f.parent.glob("*.md")):
+        if other == f or "followup" in other.name or other.stem.split("-")[:2] == f.stem.split("-")[:2]:
+            continue
+        theirs = body_paragraphs(other.read_text(encoding="utf-8"))
+        hit = mine & runs(theirs[0]) if theirs else None
+        if hit:
+            return [{"rule": "reused-opening", "severity": "medium", "text": sorted(hit)[0], "line": 1,
+                     "fix": f"{other.name} opens with the same words. The proof may repeat; the opening must belong to this job."}]
+    return []
+
+
+def check(text, kind="letter", style=None, path=""):
     allowed, dashes_ok = allowances(style)
     findings = []
 
@@ -149,6 +206,9 @@ def check(text, kind="letter", style=None):
         findings.append({"rule": "length", "severity": "low", "text": f"{words} words", "line": 1,
                          "fix": f"Aim for {lo}-{hi} words for a {kind}, unless the form or style.md says otherwise."})
 
+    if kind == "letter" and words >= 80:
+        findings += story_findings(text) + (reused_opening(text, path) if path else [])
+
     cost = sum(SEVERITY_COST[f["severity"]] for f in findings)
     score = max(0, 100 - cost)
     order = {"high": 0, "medium": 1, "low": 2}
@@ -174,7 +234,7 @@ def main():
             style = T.paths(T.resolve_home())["style"]
         except Exception:
             style = None
-    res = check(text, a.kind, style)
+    res = check(text, a.kind, style, a.target if len(a.target) < 260 else "")
     sys.stdout.buffer.write((json.dumps(res, ensure_ascii=False) + "\n").encode("utf-8"))
 
 

@@ -39,6 +39,7 @@ Just say what you want, in your own words:
 |---|---|
 | "Find me jobs" | It searches for your role and similar ones, picks the best matches, drafts letters, and opens your tracker so you can approve. Jobs where you miss a requirement are shown separately, so you can decide to try anyway. |
 | "Apply to the ones I approved" | It goes to each company's site, signs in, fills in the form and sends it, one at a time. It tells you what needs you. |
+| "What should I improve?" | It looks at the jobs you applied to and tells you what to add to your CV, what your portfolio is missing, and which skills keep coming up. It also does this by itself after every 5 applications. |
 | "What needs me?" | A short list of questions only you can answer, and anything that got stuck. |
 | "Open my job tracker" | Opens the Excel file. |
 | "Find jobs every weekday at 8am" | Sets up an automatic search (see below). |

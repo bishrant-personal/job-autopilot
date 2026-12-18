@@ -23,5 +23,5 @@ Also write the same rules as rows in the **Writing** sheet (`Trait`, `Rule`, `Ex
 Use the `application-writing` skill for every letter, answer, story and bullet: its plan, patterns, review gate and check loop (`writecheck`, `checks.py facts`, `checks.py privacy`). Inputs: the files `INDEX.md` routes to for the task, and the posting text. Nothing else.
 
 Saving:
-- Letter: `letters/<JOB-ID>.md`, then `job-set <ID> --json '{"Cover letter":"<full path>"}'`. If the form wants a file, convert to PDF next to it (`<Full Name> - Cover Letter - <Company>.pdf`) with any local tool (pandoc, Word, or python-docx + docx2pdf).
+- Letter: `letters/<JOB-ID>-<company-slug>.md`, then `job-set <ID> --json '{"Cover letter":"<full path>"}'`. If the form wants a file, convert to PDF next to it (`<Full Name> - Cover Letter - <Company>.pdf`) with any local tool (pandoc, Word, or python-docx + docx2pdf).
 - Answers: `field-add` with `Source: Drafted` (or `Answer bank` / `Story` / `Profile` when taken from there).

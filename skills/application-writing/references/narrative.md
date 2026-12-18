@@ -208,7 +208,7 @@ No story of the needed type in the tracker? Use the nearest honest one and tell 
 
 ## Honesty
 
-- Never invent a story, number, title, tool or outcome. Run `tracker.py factcheck` on every draft.
+- Never invent a story, number, title, tool or outcome. Run `checks.py facts` on every draft.
 - Never inflate: "helped" does not become "led", "contributed to" does not become "drove", a pilot does not become a rollout.
 - Missing number? Do not estimate. Use scale (people, accounts, frequency), a concrete before and after, or a visible change, and ask the person whether a figure exists.
 - For "we" results, say what the person's own part was.

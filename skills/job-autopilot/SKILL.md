@@ -1,6 +1,6 @@
 ---
 name: job-autopilot
-description: Find jobs and apply to them for the user from a local Excel tracker, in plain language for non-technical people. Use when the user wants to set up their job profile, give their background, cover letters or writing style, search or hunt for jobs, shortlist roles, apply or auto-apply, fill application forms, answer extra application questions, schedule automatic job searches, see their job tracker, or asks why an application failed or what needs them. Triggers on "find me jobs", "help me get a job", "apply for me", "apply to the ones I approved", "job hunt", "job search", "auto apply", "what needs me", "my applications", "open my job tracker", "why didn't it apply", "search every morning", "set up Job Autopilot", "/job-autopilot".
+description: Find jobs and apply to them for the user from a local Excel tracker, in plain language for non-technical people. Use when the user wants to set up their job profile, give their background, cover letters or writing style, search or hunt for jobs, shortlist roles, apply or auto-apply, fill application forms, answer extra application questions, schedule automatic job searches, see their job tracker, or asks why an application failed or what needs them. Triggers on "find me jobs", "help me get a job", "apply for me", "apply to the ones I approved", "job hunt", "job search", "auto apply", "what needs me", "my applications", "open my job tracker", "why didn't it apply", "search every morning", "set up Job Autopilot", "what should I improve", "review my CV and portfolio", "what skills am I missing", "/job-autopilot".
 ---
 
 # Job Autopilot
@@ -10,6 +10,7 @@ description: Find jobs and apply to them for the user from a local Excel tracker
 | 1. Learn the person | `/job-autopilot:setup` | Profile, work, education, works, stories, target companies, writing style, answer bank |
 | 2. Find and shortlist | `/job-autopilot:hunt` | Scripted search, scored shortlist in **Jobs**, extra questions in **Extra Fields**, drafts, tracker opened for approval |
 | 3. Apply | `/job-autopilot:apply` | Approved jobs submitted on company sites (helper window) and LinkedIn (their browser), every answer and problem recorded |
+| 4. Get better | `/job-autopilot:improve` | What the jobs they applied to keep asking for, and what to fix in the CV, portfolio and skills |
 | Fix | `/job-autopilot:doctor` | Health check, stuck jobs, open issues walked through one by one |
 | Look | `/job-autopilot:sheet` | Opens the tracker on the Dashboard with a status line |
 | Automate | `/job-autopilot:schedule` | Runs a search, summary or follow-up at set times |
@@ -42,12 +43,12 @@ profile/experience.md, education.md, works.md, stories.md, answers.md, preferenc
 profile/understanding.md  what they want, their words, what to avoid   (hand-written by Claude)
 profile/context.md    situation, timeline, constraints, session notes  (hand-written by Claude)
 profile/style.md      writing style guide; profile/samples/ the originals
-docs/  letters/  cache/  pending.jsonl  .gitignore (keeps it all out of git)
+docs/  letters/  postings/  cache/  pending.jsonl  .gitignore (keeps it all out of git)
 ```
 
 Generated files are rewritten from the tracker after every save, so they are always current and cheap to read. Change them through `tracker.py`, never by hand. Update `understanding.md` and `context.md` whenever the person tells you something new about what they want or their situation.
 
-Sheets (grouped by tab colour): **Dashboard** · pipeline: **Jobs**, **Extra Fields**, **Issues** · search: **Companies**, **Preferences** · person: Profile, Experience, Education, Works, Stories, Writing, Answer Bank, Documents · Log.
+Sheets (grouped by tab colour): **Dashboard** · pipeline: **Jobs**, **Extra Fields**, **Issues** · search: **Companies**, **Preferences** · person: Profile, Experience, Education, Works, Stories, Writing, Answer Bank, Documents, Improve · Log.
 
 ## Scripts (Bash tool; never read or write the xlsx directly)
 
@@ -80,7 +81,10 @@ $S page <url> [--render auto|always|never]   # read any page as text; Playwright
 $S fields <application url>               # read a form's questions headless; never types or submits
 $S resolve <link>                         # the company's real link behind a LinkedIn or tracking link
 $S adjacent                               # roles that overlap with the target roles
+$S posting <JOB-ID> [--text @file]        # the saved posting; fetches it, or stores text read in the browser
 $S linkedin [--easy] [--days 3]           # LinkedIn search URLs for the person's browser (references/linkedin.md)
+
+python ${CLAUDE_PLUGIN_ROOT}/scripts/growth.py due|report|done   # patterns across applications (references/growth-review.md)
 
 W="python ${CLAUDE_PLUGIN_ROOT}/scripts/sitebrowser.py"   # apply on company sites, see references/company-sites.md
 $W open <link> --title "<role>" | fill --json @f | upload --file <resume> | next | signin | signup | wait | submit --job <ID> | stop
@@ -160,6 +164,7 @@ Issues: one row per problem, `Owner` You/Claude, `State` Open/Fixed/Won't fix, w
 - `references/plain-help.md`: explaining problems to non-developers and fixing them together.
 - `references/company-sites.md`: applying on company sites in the helper window, sign-ins, accounts, codes, payments.
 - `references/adjacent-roles.md`: adjacent roles and stretch jobs, how to score, show and write for them.
+- `references/growth-review.md`: what to work on after several applications: skills, CV, portfolio.
 - `references/linkedin.md`: LinkedIn search, following external apply links to the company site, Easy Apply, gaps and honest workarounds.
 - `references/writing.md`: distilling `style.md`; saving letters and answers.
 - `references/troubleshooting.md`: every failure type with the fix, the status to set and who owns it.

@@ -56,9 +56,10 @@ The person's situation right now. Facts that change; date each line.
 ROUTES = [
     ("Start of a session", "INDEX.md only, then `tracker.py where`"),
     ("Search and score jobs", "preferences.md, skills.md, understanding.md (first section)"),
-    ("Cover letter", "style.md, understanding.md, the 1-2 stories that fit, works.md for proof; personal.md only for name and contact line"),
+    ("Cover letter", "style.md, understanding.md, stories.md, experience.md, works.md and skills.md for the proof; personal.md only for name and contact line; the posting from `jobsearch.py posting <ID>`"),
     ("Form answers / extra fields", "answers.md, personal.md, context.md"),
     ("Resume bullets / interview prep", "experience.md, stories.md, works.md"),
+    ("What to improve (CV, portfolio, skills)", "`growth.py report`, then IMPROVE.md from the last review"),
     ("Fact check a draft", "`tracker.py factcheck` (reads the tracker itself)"),
     ("Privacy check before submit", "`checks.py privacy` (reads the tracker itself)"),
 ]

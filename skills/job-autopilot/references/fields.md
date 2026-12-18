@@ -18,7 +18,7 @@ It returns `{url, step, fields:[{ref, label, type, required, options, value, fil
 
 | Kind | Examples | Answer from |
 |---|---|---|
-| Standard | name, email, phone, location, LinkedIn, website, GitHub, resume upload, cover letter upload/text | Profile, Documents, `letters/<ID>.md` |
+| Standard | name, email, phone, location, LinkedIn, website, GitHub, resume upload, cover letter upload/text | Profile, Documents, `letters/<ID>-<company-slug>.md` |
 | Known | work authorization, sponsorship, salary, start date, notice, relocation, years of experience, "how did you hear" (answer: the job board in `Source`) | Profile eligibility fields, Answer Bank |
 | Voluntary | gender, race, veteran, disability | Preferences `Voluntary questions` |
 | **Extra** | everything else: "Why us?", "Describe a project...", portfolio password, specific tool questions, "Are you comfortable with...", custom yes/no, essays | Drafted or `Needs you` |

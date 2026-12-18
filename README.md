@@ -33,6 +33,7 @@ Needs Python 3.9+ with `openpyxl`, `playwright` and `keyring` (`python -m pip in
 | `/job-autopilot:setup` | Asks where to keep your data folder, then you hand over your resume, 3-5 cover letters, education material and work. It fills the tracker, asks only what is missing, builds your story bank and target-company list, and writes a style guide from your letters. |
 | `/job-autopilot:hunt` | Searches company job boards and remote-job APIs by script (and LinkedIn/Indeed through JobSpy, or the browser), filters by your preferences, and scores the matches. It checks each application form for extra questions, drafts the letters and answers, and opens the tracker for your approval. |
 | `/job-autopilot:apply` | Shows what it will apply to, then applies to approved jobs one at a time, on company sites and LinkedIn, recording every answer and every problem. |
+| `/job-autopilot:improve` | Looks across the jobs you applied to and says what to work on: what your CV leaves out, what your portfolio doesn't show, which skills keep coming up. |
 | `/job-autopilot:doctor` | Health check, then a walk-through of stuck applications and open issues with the fix for each. |
 | `/job-autopilot:sheet` | Opens the tracker on the Dashboard with a status line. |
 | `/job-autopilot:schedule` | Runs a search, a summary or follow-up drafts automatically at set times (app: Scheduled tasks; terminal: the computer's scheduler). |
@@ -84,6 +85,7 @@ profile/          personal.md, skills.md, experience.md, education.md, works.md,
                   answers.md, preferences.md (generated from the tracker on every save)
                   understanding.md, context.md, style.md (written with you)
 docs/ letters/    your files, and one letter per job
+postings/         the text of each job, kept because postings close
 accounts.json     which job sites have an account (no passwords)
 browser-profile/  the helper window's own profile (its sign-ins)
 ```
@@ -100,18 +102,25 @@ Claude reads `INDEX.md` and then only the files a task needs, which keeps token 
 - **Issues**: every failure, what happened, the next step, and who owns it (you or Claude).
 - **Companies** and **Preferences**: what to search and how to filter.
 - Profile, Experience, Education, Works, Stories, Writing, Answer Bank, Documents, Log.
+- **Improve**: what to work on next, why, and how long it takes.
 
 Every sheet has filters, alternating row colours that stay alternating when you filter, and row heights that fit the text. You can edit the workbook in Excel. Changes made while Excel has it open wait in a queue and are written once it closes. `tracker.py restyle` rebuilds an older workbook in the current layout and keeps a backup.
 
 ## Writing and checks
 
-The `application-writing` skill drafts cover letters, answers, STAR stories and resume bullets from your real data, in your voice. It comes with guides to narrative and storytelling, sentence craft and editing, and hiring knowledge (ATS, regional norms, legal questions). It also has 50 worked samples.
+The `application-writing` skill drafts cover letters, answers, STAR stories and resume bullets from your real data, in your voice. It comes with guides to narrative and storytelling, sentence craft and editing, and hiring knowledge (ATS, regional norms, legal questions). It also has 50 worked samples. Each letter is built around one true moment that answers the company's problem; when your data has no such moment, it asks you for one.
 
 Every draft goes through three checks before you see it:
 
-- `writecheck.py`: AI-sounding writing (clichés, AI vocabulary, em dashes, stacked triplets, "-ing" tails, flat rhythm). It respects the habits in your own style guide.
-- `checks.py facts`: every number, years claim, employer, skill and credential must be in your data or the posting.
+- `writecheck.py`: AI-sounding writing (clichés, AI vocabulary, em dashes, stacked triplets, "-ing" tails, flat rhythm), and letters that only list, never speak to the reader, or reuse another letter's opening. It respects the habits in your own style guide.
+- `checks.py facts`: every number, years claim, employer, skill and credential must be in your data. A skill only the posting mentions can't be claimed as yours.
 - `checks.py privacy`: identity numbers, bank and card details, passwords, protected characteristics and other people's contact details. `checks.py audit` checks where your data folder sits (git, cloud sync).
+
+## What to work on next
+
+After every 5 applications (change it in Preferences), `growth.py` counts what those postings asked for and compares it with your data, your CV and your portfolio. You get at most 5 points, quickest wins first, each with its reason ("5 of 8 ask for it"). They are saved in the Improve sheet, and the next review starts with what moved.
+
+`python tests/test_growth.py` checks the counting and the fact check.
 
 ## Parallel agents
 
@@ -141,4 +150,5 @@ Submitting is never parallel: one browser, one job at a time.
 - [suxrobGM/jobpilot](https://github.com/suxrobGM/jobpilot): daily limit and a "needs you" queue.
 - [speedyapply/JobSpy](https://github.com/speedyapply/JobSpy): job-board scraping (optional dependency), including LinkedIn's direct apply URLs.
 - [wodsuz/EasyApplyJobsBot](https://github.com/wodsuz/EasyApplyJobsBot), [GodsScion/Auto_job_applier_linkedIn](https://github.com/GodsScion/Auto_job_applier_linkedIn): LinkedIn Easy Apply flows. They skip external applications, which is the gap this plugin's company-site layer fills.
+- [Resume-Matcher](https://github.com/srbhr/Resume-Matcher) and similar tools: comparing a CV with job postings. Here it runs across all your applications and covers the portfolio too.
 - Wikipedia's "Signs of AI writing" guide: the pattern list behind `writecheck.py`.

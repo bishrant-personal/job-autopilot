@@ -15,7 +15,7 @@ Jobs for this run: $ARGUMENTS (blank = every approved job: `tracker.py jobs --ap
 4. **Per job**, one at a time, one tab:
    1. `job-set <ID> --json '{"Status":"Applying"}'`.
    2. `sitebrowser.py open "<Link>" --title "<Role>"` and follow the loop in `company-sites.md`: it walks to the form, and you handle sign-in, accounts and codes. Posting closed → `Closed`, next job. Payment → stop, tell the person. A LinkedIn `Link` whose job is external: resolve it first (`linkedin.md` section 3) and save the company link on the job.
-   3. Read the fields. Fill standard and known fields from the brief; upload the resume (Documents) and the letter (`letters/<ID>`, as PDF if the field wants a file); fill extras from `tracker.py fields --job <ID>`.
+   3. Read the fields. Fill standard and known fields from the brief; upload the resume (Documents) and the letter (the job's `Cover letter` path, as PDF if the field wants a file); fill extras from `tracker.py fields --job <ID>`.
    4. New questions on later steps: answer from the tracker if safe (`application-writing/references/answers.md`) and record with `Timing: After applying`; required and not safe → `Needs you`, Issue `required-unknown`, keep typed answers, next job.
    5. Re-extract; every required field must be `filled`. Run `checks.py facts` and `writecheck.py --kind answer` on any long answer typed during this job, and `checks.py privacy --kind field --label "<question>"` on every free-text value. High privacy findings: remove the value; if the form insists, the person types it. `review` mode: show the summary and wait for "go".
    6. Submit once (`sitebrowser.py submit --job <ID>`; it refuses unapproved jobs, gaps and repeats). Read the page for a confirmation. Seen → `job-set <ID> --json '{"Status":"Applied","Notes":"<confirmation text or number>"}'`, its extras → `Submitted`. Not seen after one re-read → `Unconfirmed`, Issue `submit-unconfirmed`, Owner You. Never click submit twice.
@@ -23,3 +23,4 @@ Jobs for this run: $ARGUMENTS (blank = every approved job: `tracker.py jobs --ap
    8. LinkedIn jobs: Easy Apply follows `references/linkedin.md` section 4 and its own daily cap; external ones apply on the company site like any other job.
    9. Captchas: carry on with the other jobs and collect them; at the end ask the person to tick them one after another (`wait`).
 5. **End.** `sitebrowser.py stop`. `promote`. Print `Applied n | Needs you n | Blocked n | Unconfirmed n`, any accounts made, then the person's to-do list (Issues Owner You + `Needs you` questions) numbered with the next step each. `tracker.py open --sheet Dashboard`.
+6. **What to work on.** `growth.py due`. Due → give the short review in `references/growth-review.md` (5 points at most). Not due → skip it silently.

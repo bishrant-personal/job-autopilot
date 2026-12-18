@@ -22,6 +22,10 @@ Interview prompts that get good stories out of people:
 - "What is the number you are proudest of from the last two years?"
 - "Which piece of work do you show people first?"
 
+- "What did you notice that others had missed?"
+- "What nearly went wrong, and what did you decide?"
+- "What did someone say or do when they saw it?"
+
 Ask follow-ups until each story has an action that only this person could have described, and a result that is either a number or a concrete change.
 
 ## Resume bullets (when the person asks to improve their resume, or a form wants an achievements box)
@@ -35,6 +39,6 @@ Formula: **Did X, measured by Y, by doing Z.** Strong verb first, result in the 
 | Helped improve conversion | Raised checkout completion 20% by rebuilding the address step and testing 3 variants |
 
 - One line each, two at most. 3-5 bullets per role, most relevant first.
-- Every number must exist in the tracker (`factcheck`). No number? Use scale (team size, users, accounts) or a concrete before/after.
+- Every number must exist in the person's data (`checks.py facts`). No number? Use scale (team size, users, accounts) or a concrete before/after.
 - Verbs: led, built, shipped, cut, raised, launched, rebuilt, ran, designed, wrote, trained, migrated, negotiated. Avoid "responsible for", "helped with", "worked on", "assisted".
 - Mirror the posting's terms for the same skill (if they say "user research" and the resume says "UXR", use "user research").
