@@ -12,7 +12,7 @@ The person handed you this plugin and wants it working. They are probably not a 
 
 ## Quickest when there is internet: from GitHub
 
-In Claude Code (app or terminal) the person types `/plugin marketplace add bishrant-personal/job-autopilot`, then `/plugin install job-autopilot@job-autopilot`, then `/reload-plugins`. Updates: `/plugin marketplace update job-autopilot`. Then run `python scripts/install.py --check` from the installed copy only if the spreadsheet helper is missing (doctor says so).
+In Claude Code (app or terminal) the person types `/plugin marketplace add bishrant-personal/job-autopilot`, then `/plugin install job-autopilot@job-autopilot`, then `/reload-plugins`. Updates: they type `/plugin`, open **Marketplaces**, pick `job-autopilot` and choose **Update marketplace**, or you run `claude plugin marketplace update job-autopilot` and then `claude plugin update job-autopilot@job-autopilot`; then restart. The first command alone only refreshes the list. Then run `python scripts/install.py --check` from the installed copy only if the spreadsheet helper is missing (doctor says so).
 
 ## 2A. Terminal
 
