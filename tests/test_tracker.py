@@ -165,6 +165,49 @@ rules = S.rules_from(base)
 a = S.almost([(old, S.check(old, rules))], rules)
 ok("shows what one looser setting would add", a and a[0]["more_jobs"] == 1 and "42 instead of 14" in a[0]["if_they_change"], a)
 
+# ---- can they apply from where they live? (a "remote" job that hires in one country is not open to them)
+nep = S.rules_from({"Target roles": "Senior Product Designer, Product Designer, UX/UI Designer", "Work mode": "remote, hybrid"},
+                   {"Country": "Nepal", "Years of experience": "12", "Willing to relocate": "Yes"})
+
+
+def can(location, mode="remote", desc="", title="Product Designer", rules=nep):
+    j = S.job("X", title, "https://x.example/1", location, mode, desc=desc)
+    return S.check(j, rules)
+
+
+for place in ("Philippines", "Brazil - Remote", "United States", "US Only", "India", "EMEA", "Latin America", "Oceania", "Middle East"):
+    ok(f"Nepal can't take a remote job for {place}", str(can(place)).startswith("not open to Nepal"), can(place))
+for place in ("Worldwide", "Anywhere", "Asia", "APAC", "Remote", "UTC+5 +/- 3h", "Kathmandu, Nepal", "Remote, Asia"):
+    ok(f"Nepal can take a remote job for {place}", can(place) is None, can(place))
+ok("the posting's own words count", str(can("Remote", desc="You must be based in the United States to apply.")).startswith("not open"))
+ok("working US hours is overlap, not where you live", can("Remote", desc="You need to work in US Eastern hours, with 4 hours of overlap.") is None)
+ok("a list that includes Nepal is fine", can("Remote", desc="This role is open to candidates in Nepal, India and Pakistan.") is None)
+ok("abroad with visa sponsorship is kept when they would move", can("Berlin, Germany", "hybrid", "We offer visa sponsorship and relocation support.") is None)
+ok("abroad without sponsorship is left out", str(can("Berlin, Germany", "hybrid", "A great office.")).startswith("not open"))
+ok("'No sponsorship' is not sponsorship", str(can("Berlin, Germany", "hybrid", "Relocation support for EU citizens. We cannot sponsor visas.")).startswith("not open"))
+ok("Can work in adds countries", S.check(S.job("X", "Product Designer", "https://x.example/1", "Netherlands", "remote"),
+   S.rules_from({"Target roles": "Product Designer", "Can work in": "Nepal, Netherlands"}, {"Country": "Nepal"})) is None)
+ok("nothing known about where they live: no guessing", S.check(S.job("X", "Product Designer", "https://x.example/1", "Brazil", "remote"), S.rules_from({"Target roles": "Product Designer"})) is None)
+for t in ("Senior Product Manager", "Engineering Manager, Ads Product Catalogs", "Product Marketing Manager", "Head of Product Security"):
+    ok(f"'{t}' is not a design job because it shares 'product'", can("Worldwide", title=t) == "title: no target or adjacent role", can("Worldwide", title=t))
+for t in ("Graduate UX Designer", "Associate Product Designer", "UX Design Apprentice (Designer)", "Entry Level Product Designer"):
+    ok(f"12 years in: '{t}' is left out", "excluded" in str(can("Worldwide", title=t)), can("Worldwide", title=t))
+ok("a junior's search keeps entry-level roles", S.check(S.job("X", "Graduate UX Designer", "https://x.example/1", "Worldwide", "remote"),
+   S.rules_from({"Target roles": "UX Designer"}, {"Country": "Nepal", "Years of experience": "1"})) is None)
+ok("company slugs for board guesses", S.slugs("Koru UX Design LLP")[0] == "koruuxdesign" and "defuselabs" in S.slugs("Defuse Labs") and S.slugs("Oscilar")[0] == "oscilar")
+
+# ---- the write lock works where files can't be deleted (Cowork denies delete in shared folders)
+lockdir = Path(tempfile.mkdtemp())
+_unlink = Path.unlink
+Path.unlink = lambda self, *a, **k: (_ for _ in ()).throw(PermissionError("no delete")) if self.name == ".tracker.lock" else _unlink(self, *a, **k)
+try:
+    for _ in range(3):
+        with T.WriteLock(lockdir):
+            pass
+    ok("the lock is released by emptying it when it can't be deleted", (lockdir / ".tracker.lock").read_text() == "")
+finally:
+    Path.unlink = _unlink
+
 # ---- the growth review believes the CV
 ok("three Adobe apps count as the suite", sum(x in "illustrator, indesign and photoshop" for x in G.SUITE) >= 3)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")

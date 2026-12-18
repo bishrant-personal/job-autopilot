@@ -181,6 +181,7 @@ S.ATS_FETCH["greenhouse"] = lambda token, company, cache: [S.job(company, "Desig
 run("jobsearch.py", "posting", "JOB-0001", "--text", put("old.txt", f"We need layout skills. Apply by {far(-5)}. " * 12))
 ok("an extended deadline beats the saved copy", v()["verdict"] == "ok", v())
 run("jobsearch.py", "posting", "JOB-0001", "--text", put("new.txt", "We need layout skills and a calm hand with print files. " * 12))
+S.guess_board = lambda *a: (None, None, [])  # the company has no board under its own name
 ok("very old and only on a job board: late", v(Posted="2020-01-01", Link="https://www.linkedin.com/jobs/view/1")["verdict"] == "late")
 ok("only on a job board: check", v(Link="https://www.linkedin.com/jobs/view/1")["verdict"] == "check", v(Link="https://www.linkedin.com/jobs/view/1"))
 now = datetime(2026, 12, 18)
